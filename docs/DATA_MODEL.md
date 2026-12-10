@@ -22,8 +22,12 @@ Creado/borrado en la **misma transacción** que el perfil. Reglas: solo el dueñ
 `online: bool`, `lastSeen: timestamp?` (null si el usuario oculta su última conexión).
 
 ### `users/{uid}/private/settings` — solo el dueño
-`privacy: { lastSeen: everyone|contacts|nobody, profilePhoto: …, stories: … }`,
+`privacy: { lastSeen: everyone|nobody }` (con `nobody` tampoco se publica "en línea"),
 `notifications: {...}`.
+
+### `users/{uid}/private/presence` — solo lectura del dueño
+Último estado en bruto `{ state, lastChanged }`; lo escribe `mirrorPresence` para
+recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 
 ### `users/{uid}/private/ai` — solo el dueño (AI_CORE)
 `enabled`, `learningEnabled`, `transcriptionEnabled`, `authorizedChatIds[]`,

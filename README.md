@@ -22,6 +22,10 @@ Pruebas de reglas de seguridad (requiere Java 11+ y `npm i -g firebase-tools`):
 ```bash
 cd test_rules && npm install && npm test
 ```
+Pruebas de Cloud Functions contra los emuladores:
+```bash
+cd functions && npm install && npm test
+```
 ```bash
 flutter run --dart-define=USE_EMULATORS=true
 ```

@@ -50,8 +50,10 @@ service cloud.firestore {
       // Ajustes privados (privacidad, notificaciones, IA): solo el dueño.
       match /private/{docId} {
         allow read, delete: if isUser(uid);
+        // `presence` lo escribe solo la Cloud Function `mirrorPresence`.
         allow create, update: if isUser(uid) && docId in ['settings', 'ai']
-          && (docId != 'ai' || validAiSettings(data()));
+          && (docId != 'ai' || validAiSettings(data()))
+          && (docId != 'settings' || validSettings(data()));
       }
 
       match /contacts/{contactUid} {
@@ -83,6 +85,14 @@ service cloud.firestore {
           && data().keys().hasOnly(['platform', 'model', 'fcmToken', 'createdAt', 'lastActiveAt', 'appVersion'])
           && str(data().platform, 1, 20) && optStr(data().get('fcmToken', null), 4096);
       }
+    }
+
+    function validSettings(d) {
+      return d.keys().hasOnly(['privacy', 'notifications'])
+        && (!('privacy' in d) || (d.privacy is map
+            && d.privacy.keys().hasOnly(['lastSeen'])
+            && d.privacy.get('lastSeen', 'everyone') in ['everyone', 'nobody']))
+        && (!('notifications' in d) || d.notifications is map);
     }
 
     function validAiSettings(d) {

@@ -122,11 +122,31 @@ Políticas obligatorias (aplicadas en `application/`, no en la UI):
 - Reglas probadas contra el emulador oficial: `cd test_rules && npm test`.
 - Detalle en `docs/SECURITY.md` (Etapa 9).
 
+### 6.1 Presencia y privacidad (Etapa 3)
+
+- El cliente escribe su estado crudo en RTDB `status/{uid}` y registra
+  `onDisconnect` para que el servidor lo marque *offline* si se cae la conexión.
+- La Function `mirrorPresence` copia el estado crudo a
+  `users/{uid}/private/presence` (solo legible por el dueño) y publica
+  `presence/{uid}` aplicando la privacidad: con `lastSeen = nobody` no se
+  publican ni *online* ni la última conexión.
+- `onPrivacyChanged` recalcula `presence/{uid}` cuando cambian los ajustes.
+- La opción «solo contactos» no existe todavía: un único documento público no
+  puede mostrar valores distintos según quién lo lee (se evaluará en Etapa 6).
+
+### 6.2 Eliminación de cuenta
+
+`deleteAccount` (callable) exige reautenticación reciente (≤ 5 min), sale de
+grupos/canales (promueve a otro admin o borra el grupo vacío), borra perfil,
+historias, notificaciones, memoria de IA, archivos de Storage y la cuenta de Auth.
+Los chats directos se conservan para el otro participante.
+
 ## 7. Plan por etapas
 
 1. **Arquitectura** — proyecto, dependencias, capas, contratos, modelo de datos, docs. ✅
 2. **Sistema visual y componentes reutilizables.** ✅ (ver `docs/DESIGN_SYSTEM.md`)
-3. Autenticación y perfiles (+ reglas de usuarios/usernames).
+3. **Autenticación y perfiles** (+ reglas de usuarios/usernames, presencia,
+   eliminación de cuenta en Cloud Functions). ✅
 4. Mensajería en tiempo real (+ reglas de chats/mensajes, Storage).
 5. Mensajes de voz.
 6. Contactos, grupos, canales, historias.

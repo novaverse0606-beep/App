@@ -82,7 +82,10 @@ describe('usuarios y usernames', () => {
   it('ajustes privados solo para el dueño', async () => {
     const ana = env.authenticatedContext('ana').firestore();
     const beto = env.authenticatedContext('beto').firestore();
-    await assertSucceeds(setDoc(doc(ana, 'users/ana/private/settings'), { privacy: { lastSeen: 'contacts' } }));
+    await assertSucceeds(setDoc(doc(ana, 'users/ana/private/settings'), { privacy: { lastSeen: 'nobody' } }));
+    await assertFails(setDoc(doc(ana, 'users/ana/private/settings'), { privacy: { lastSeen: 'contacts' } }));
+    await assertFails(setDoc(doc(ana, 'users/ana/private/settings'), { otro: true }));
+    await assertFails(setDoc(doc(ana, 'users/ana/private/presence'), { state: 'online' }));
     await assertFails(getDoc(doc(beto, 'users/ana/private/settings')));
     await assertFails(setDoc(doc(beto, 'users/ana/private/settings'), { privacy: {} }));
   });

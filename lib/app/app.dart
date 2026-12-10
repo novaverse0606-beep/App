@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config/app_constants.dart';
 import '../core/theme/app_theme.dart';
+import '../features/presence/presentation/presence_observer.dart';
 import 'router/app_router.dart';
 
 /// Raíz de la aplicación.
@@ -26,7 +27,7 @@ class ZyncApp extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemOverlay,
-        child: child ?? const SizedBox.shrink(),
+        child: PresenceObserver(child: child ?? const SizedBox.shrink()),
       ),
     );
   }

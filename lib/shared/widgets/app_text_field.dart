@@ -75,6 +75,20 @@ class _AppTextFieldState extends State<AppTextField> {
       enabled: widget.enabled,
       autofocus: widget.autofocus,
       maxLength: widget.maxLength,
+      // El contador solo aparece al acercarse al límite (menos ruido visual).
+      buildCounter: widget.maxLength == null
+          ? null
+          : (
+              context, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) => currentLength >= (maxLength! * 0.8).floor()
+                ? Text(
+                    '$currentLength/$maxLength',
+                    style: Theme.of(context).inputDecorationTheme.counterStyle,
+                  )
+                : null,
       maxLines: widget.obscure ? 1 : widget.maxLines,
       minLines: widget.minLines,
       textCapitalization: widget.textCapitalization,

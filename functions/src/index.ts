@@ -1,0 +1,6 @@
+/**
+ * Cloud Functions de Zync. Usan el Admin SDK (no pasan por las reglas de
+ * seguridad), así que cada función valida por sí misma quién la llama.
+ */
+export { deleteAccount } from './account';
+export { mirrorPresence, onPrivacyChanged } from './presence';

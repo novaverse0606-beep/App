@@ -8,6 +8,8 @@ import 'package:zync/core/theme/app_colors.dart';
 import 'package:zync/core/theme/app_theme.dart';
 import 'package:zync/features/splash/presentation/splash_screen.dart';
 
+import '../fakes.dart';
+
 void main() {
   testWidgets('pantalla de configuración pendiente', (tester) async {
     await tester.pumpWidget(
@@ -27,7 +29,10 @@ void main() {
 
   group('navegación', () {
     Future<void> launch(WidgetTester tester) async {
-      await tester.pumpWidget(const ProviderScope(child: ZyncApp()));
+      final backend = await TestBackend.signedInWithProfile();
+      await tester.pumpWidget(
+        ProviderScope(overrides: backend.overrides, child: const ZyncApp()),
+      );
       expect(find.byType(SplashScreen), findsOneWidget);
       await tester.pump(SplashScreen.duration);
       await tester.pumpAndSettle();
@@ -42,7 +47,7 @@ void main() {
         ('Contactos', 'Sin contactos todavía'),
         ('Historias', 'No hay historias'),
         ('Actividad', 'Todo al día'),
-        ('Perfil', 'Tu perfil'),
+        ('Perfil', '@ana'),
         ('Chats', 'Aún no hay conversaciones'),
       ]) {
         await tester.tap(

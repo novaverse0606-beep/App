@@ -45,10 +45,14 @@ abstract final class AppTheme {
   );
 
   static ThemeData get dark {
-    final text = AppTypography.textTheme.apply(
+    final base = AppTypography.textTheme.apply(
       fontFamily: AppTypography.fontFamily,
       bodyColor: AppColors.white,
       displayColor: AppColors.white,
+    );
+    // `apply` pinta todo de blanco: el texto pequeño vuelve a ser secundario.
+    final text = base.copyWith(
+      bodySmall: base.bodySmall!.copyWith(color: AppColors.greyLight),
     );
     const inputBorder = OutlineInputBorder(
       borderRadius: AppRadius.mdAll,
@@ -102,8 +106,18 @@ abstract final class AppTheme {
         ),
         hintStyle: text.bodyLarge!.copyWith(color: AppColors.greyFaint),
         labelStyle: text.bodyLarge!.copyWith(color: AppColors.greyLight),
-        floatingLabelStyle: text.bodyMedium!.copyWith(color: AppColors.lime),
+        // Lima solo con foco; en reposo, gris; con error, rojo.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => text.bodyMedium!.copyWith(
+            color: states.contains(WidgetState.error)
+                ? AppColors.danger
+                : states.contains(WidgetState.focused)
+                ? AppColors.lime
+                : AppColors.greyLight,
+          ),
+        ),
         helperStyle: text.bodySmall,
+        helperMaxLines: 2,
         errorStyle: text.bodySmall!.copyWith(color: AppColors.danger),
         prefixIconColor: AppColors.greyLight,
         suffixIconColor: AppColors.greyLight,
@@ -170,7 +184,6 @@ abstract final class AppTheme {
       ),
       listTileTheme: ListTileThemeData(
         iconColor: AppColors.greyLight,
-        textColor: AppColors.white,
         titleTextStyle: text.titleMedium,
         subtitleTextStyle: text.bodyMedium!.copyWith(
           color: AppColors.greyLight,
