@@ -139,19 +139,27 @@ class Message {
   }
 
   /// Texto corto para listas, respuestas y notificaciones.
-  String get preview {
-    if (deletedForAll) return 'Mensaje eliminado';
-    return switch (type) {
-      MessageType.text || MessageType.system => _truncate(text ?? ''),
-      MessageType.image =>
-        (text?.isNotEmpty ?? false) ? '📷 ${_truncate(text!)}' : '📷 Foto',
-      MessageType.file => '📎 ${attachment?.name ?? 'Archivo'}',
-      MessageType.voice => '🎤 Mensaje de voz',
-    };
+  String get preview => deletedForAll
+      ? 'Mensaje eliminado'
+      : messagePreview(type, text, fileName: attachment?.name);
+}
+
+/// Vista previa de un mensaje por tipo (lista de chats, respuestas, avisos).
+String messagePreview(MessageType type, String? text, {String? fileName}) {
+  String truncate(String value, [int max = 80]) {
+    final oneLine = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return oneLine.length <= max
+        ? oneLine
+        : '${oneLine.substring(0, max - 1)}…';
   }
 
-  static String _truncate(String value, [int max = 80]) =>
-      value.length <= max ? value : '${value.substring(0, max - 1)}…';
+  final hasText = text != null && text.trim().isNotEmpty;
+  return switch (type) {
+    MessageType.text || MessageType.system => truncate(text ?? ''),
+    MessageType.image => hasText ? '📷 ${truncate(text)}' : '📷 Foto',
+    MessageType.file => '📎 ${fileName ?? 'Archivo'}',
+    MessageType.voice => '🎤 Mensaje de voz',
+  };
 }
 
 /// Datos de un mensaje que el usuario está por enviar.
@@ -171,4 +179,6 @@ class OutgoingMessage {
   final MessageAttachment? attachment;
   final ReplyReference? replyTo;
   final ForwardReference? forwardedFrom;
+
+  String get preview => messagePreview(type, text, fileName: attachment?.name);
 }

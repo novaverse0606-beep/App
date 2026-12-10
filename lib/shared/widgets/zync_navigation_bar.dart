@@ -17,6 +17,13 @@ class ZyncDestination {
   final IconData selectedIcon;
   final String label;
   final int badgeCount;
+
+  ZyncDestination withBadge(int count) => ZyncDestination(
+    icon: icon,
+    selectedIcon: selectedIcon,
+    label: label,
+    badgeCount: count,
+  );
 }
 
 /// Navegación inferior: indicador tipo píldora lima con halo sutil que se

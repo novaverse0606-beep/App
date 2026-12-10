@@ -1,8 +1,8 @@
-import 'dart:io';
-
 import '../../../core/errors/result.dart';
 import 'chat.dart';
 
+/// Operaciones comunes a todos los chats. La gestión de grupos y canales
+/// (crear, miembros, administradores) vive en `GroupRepository` (Etapa 6).
 abstract interface class ChatRepository {
   /// Chats del usuario ordenados por último mensaje.
   Stream<List<Chat>> watchChats(String uid);
@@ -11,35 +11,6 @@ abstract interface class ChatRepository {
 
   /// Abre (o crea) el chat directo con [otherUid]. Devuelve el id.
   Future<Result<String>> openDirectChat(String myUid, String otherUid);
-
-  /// Crea un grupo o canal. Devuelve el id.
-  Future<Result<String>> createGroup({
-    required String creatorUid,
-    required ChatType type,
-    required String title,
-    required List<String> memberIds,
-    String? description,
-    File? photo,
-  });
-
-  Future<Result<void>> updateGroupInfo(
-    String chatId, {
-    String? title,
-    String? description,
-    File? photo,
-  });
-
-  Future<Result<void>> addMembers(String chatId, List<String> uids);
-
-  Future<Result<void>> removeMember(String chatId, String uid);
-
-  Future<Result<void>> setAdmin(
-    String chatId,
-    String uid, {
-    required bool admin,
-  });
-
-  Future<Result<void>> leave(String chatId, String uid);
 
   Future<Result<void>> setTyping(
     String chatId,

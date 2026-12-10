@@ -7,7 +7,11 @@ import '../../features/auth/application/session.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/chats/presentation/chat_screen.dart';
+import '../../features/chats/presentation/chat_search_screen.dart';
 import '../../features/chats/presentation/chats_screen.dart';
+import '../../features/chats/presentation/new_chat_screen.dart';
+import '../../features/chats/presentation/starred_messages_screen.dart';
 import '../../features/contacts/presentation/contacts_screen.dart';
 import '../../features/profile/presentation/complete_profile_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
@@ -74,10 +78,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const SettingsScreen(),
       ),
+      GoRoute(
+        path: '/chat/:chatId',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, state) =>
+            ChatScreen(chatId: state.pathParameters['chatId']!),
+        routes: [
+          GoRoute(
+            path: 'search',
+            builder: (_, state) =>
+                ChatSearchScreen(chatId: state.pathParameters['chatId']!),
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(navigationShell: shell),
         branches: [
-          _tab(AppRoutes.chats, const ChatsScreen()),
+          _tab(
+            AppRoutes.chats,
+            const ChatsScreen(),
+            routes: [
+              _modal('new', const NewChatScreen()),
+              _modal('archived', const ArchivedChatsScreen()),
+              _modal('starred', const StarredMessagesScreen()),
+            ],
+          ),
           _tab(AppRoutes.contacts, const ContactsScreen()),
           _tab(AppRoutes.stories, const StoriesScreen()),
           _tab(AppRoutes.activity, const ActivityScreen()),
@@ -112,4 +137,11 @@ StatefulShellBranch _tab(
       routes: routes,
     ),
   ],
+);
+
+/// Pantalla secundaria a pantalla completa (sin barra de navegación).
+GoRoute _modal(String path, Widget screen) => GoRoute(
+  path: path,
+  parentNavigatorKey: rootNavigatorKey,
+  builder: (_, _) => screen,
 );

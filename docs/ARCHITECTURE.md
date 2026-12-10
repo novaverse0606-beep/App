@@ -141,13 +141,41 @@ grupos/canales (promueve a otro admin o borra el grupo vacío), borra perfil,
 historias, notificaciones, memoria de IA, archivos de Storage y la cuenta de Auth.
 Los chats directos se conservan para el otro participante.
 
+### 6.3 Mensajería (Etapa 4)
+
+- **Envío atómico:** el mensaje y el resumen del chat (`lastMessage`,
+  `lastMessageAt`, marca propia de lectura y borrado de "escribiendo") se
+  escriben en un único *batch*; las reglas validan ambos con la misma hora.
+- **Sin conexión:** Firestore guarda el mensaje en caché y lo muestra al
+  instante con un reloj (pendiente); se envía solo al recuperar la red.
+- **Estados:** reloj → ✓ enviado → ✓✓ gris entregado → ✓✓ lima leído. Se
+  calculan con `memberState` del chat (un documento), no con un campo por
+  mensaje, para no multiplicar escrituras. "Entregado" lo marca la app al
+  recibir el chat en la lista; con la app cerrada lo hará la push (Etapa 7).
+- **No leídos:** los incrementa la Function `onMessageCreated` (los clientes
+  solo pueden poner su propio contador a 0).
+- **Editar / eliminar para todos:** `onMessageUpdated` actualiza la vista
+  previa del chat sin reordenar la lista y borra el adjunto de Storage
+  (también cuando elimina un administrador que no subió el archivo).
+- **"Escribiendo…":** se escribe como máximo cada 4 s y caduca a los 6 s,
+  medido con el reloj local desde que se recibe (inmune a relojes desajustados).
+- **Paginación:** se escuchan los últimos N mensajes y N crece de 40 en 40 al
+  subir; lo ya descargado sale de la caché y los antiguos siguen en vivo.
+- **Reenviar adjuntos:** se copian a la carpeta del chat destino porque las
+  reglas de Storage solo dejan leer archivos a los miembros de cada chat.
+- **Búsqueda:** por palabras completas (`keywords`, sin tildes); con E2EE se
+  desactivará en el servidor y pasará al dispositivo.
+- **Limitaciones conocidas:** tocar una cita o un resultado de búsqueda no
+  salta al mensaje original (requiere lista indexada); las notas de voz se
+  envían en la Etapa 5.
+
 ## 7. Plan por etapas
 
 1. **Arquitectura** — proyecto, dependencias, capas, contratos, modelo de datos, docs. ✅
 2. **Sistema visual y componentes reutilizables.** ✅ (ver `docs/DESIGN_SYSTEM.md`)
 3. **Autenticación y perfiles** (+ reglas de usuarios/usernames, presencia,
    eliminación de cuenta en Cloud Functions). ✅
-4. Mensajería en tiempo real (+ reglas de chats/mensajes, Storage).
+4. **Mensajería en tiempo real** (+ reglas de chats/mensajes, Storage, Functions de no leídos). ✅
 5. Mensajes de voz.
 6. Contactos, grupos, canales, historias.
 7. Notificaciones (FCM + Functions), presencia, dispositivos.

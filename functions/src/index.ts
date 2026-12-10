@@ -4,3 +4,4 @@
  */
 export { deleteAccount } from './account';
 export { mirrorPresence, onPrivacyChanged } from './presence';
+export { onMessageCreated, onMessageUpdated } from './messages';

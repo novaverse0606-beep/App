@@ -128,3 +128,39 @@ describe('presencia', () => {
     });
   });
 });
+
+describe('mensajes', () => {
+  it('cuenta no leídos para los demás miembros', async () => {
+    const chat = `c${Date.now()}`;
+    await db.doc(`chats/${chat}`).set({ type: 'group', members: ['a', 'b', 'c'], admins: ['a'], unread: {} });
+    await db.doc(`chats/${chat}/messages/m1`).set({ senderId: 'a', type: 'text', text: 'hola' });
+    await db.doc(`chats/${chat}/messages/m2`).set({ senderId: 'a', type: 'text', text: 'otra' });
+    await eventually(async () => {
+      const unread = (await db.doc(`chats/${chat}`).get()).get('unread');
+      assert.deepEqual(unread, { b: 2, c: 2 });
+    });
+  });
+
+  it('actualiza la vista previa al editar y borra el adjunto al eliminar', async () => {
+    const chat = `e${Date.now()}`;
+    const path = `chats/${chat}/images/x.jpg`;
+    await getStorage().bucket().file(path).save('img');
+    await db.doc(`chats/${chat}`).set({ type: 'direct', members: ['a', 'b'], admins: [],
+      lastMessage: { id: 'm1', senderId: 'a', type: 'text', preview: 'hola' } });
+    await db.doc(`chats/${chat}/messages/m1`).set({ senderId: 'a', type: 'text', text: 'hola', enc: 'none' });
+    await db.doc(`chats/${chat}/messages/m1`).update({ text: '  hola\n  de nuevo ' });
+    await eventually(async () => {
+      assert.equal((await db.doc(`chats/${chat}`).get()).get('lastMessage.preview'), 'hola de nuevo');
+    });
+
+    await db.doc(`chats/${chat}/messages/m2`).set({ senderId: 'b', type: 'image', text: null, enc: 'none',
+      attachment: { storagePath: path, url: 'u', sizeBytes: 3 } });
+    await db.doc(`chats/${chat}`).update({ 'lastMessage.id': 'm2', 'lastMessage.preview': '📷 Foto' });
+    await db.doc(`chats/${chat}/messages/m2`).update({ deletedForAll: true, text: null, attachment: null });
+    await eventually(async () => {
+      assert.equal((await db.doc(`chats/${chat}`).get()).get('lastMessage.preview'), 'Mensaje eliminado');
+      const [exists] = await getStorage().bucket().file(path).exists();
+      assert.equal(exists, false);
+    });
+  });
+});

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:firebase_storage/firebase_storage.dart';
 
+import '../../../core/config/app_constants.dart';
+import '../../../core/errors/app_failure.dart';
 import '../../../core/errors/result.dart';
 import '../../../core/firebase/firebase_error_mapper.dart';
 import '../domain/media_repository.dart';
@@ -47,6 +49,31 @@ class FirebaseMediaRepository implements MediaRepository {
     } finally {
       await sub?.cancel();
     }
+  }, mapError: mapFirebaseError);
+
+  @override
+  Future<Result<UploadedFile>> copy({
+    required String fromPath,
+    required String toPath,
+    required String mimeType,
+  }) => guard(() async {
+    final bytes = await _storage.ref(fromPath).getData(AppLimits.fileMaxBytes);
+    if (bytes == null) throw const NotFoundFailure();
+    final ref = _storage.ref(toPath);
+    final snap = await ref.putData(
+      bytes,
+      SettableMetadata(
+        contentType: mimeType,
+        cacheControl: 'private, max-age=31536000',
+        customMetadata: {'uploaderUid': _currentUid() ?? ''},
+      ),
+    );
+    return UploadedFile(
+      url: await ref.getDownloadURL(),
+      storagePath: toPath,
+      mimeType: mimeType,
+      sizeBytes: snap.totalBytes,
+    );
   }, mapError: mapFirebaseError);
 
   @override

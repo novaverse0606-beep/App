@@ -20,21 +20,27 @@ class CountBadge extends StatelessWidget {
     return Semantics(
       label: '$count sin leer',
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: muted ? AppColors.greyMid : AppColors.lime,
-          borderRadius: AppRadius.pill,
-        ),
-        child: Text(
-          format(count),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            height: 1,
-            color: muted ? AppColors.white : AppColors.onLime,
+      // Tamaño propio: no se estira aunque el padre ofrezca más espacio
+      // (p. ej. como `trailing` de un ListTile).
+      child: IntrinsicWidth(
+        child: IntrinsicHeight(
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: muted ? AppColors.greyMid : AppColors.lime,
+              borderRadius: AppRadius.pill,
+            ),
+            child: Text(
+              format(count),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                color: muted ? AppColors.white : AppColors.onLime,
+              ),
+            ),
           ),
         ),
       ),

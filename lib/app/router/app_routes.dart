@@ -7,6 +7,11 @@ abstract final class AppRoutes {
   static const completeProfile = '/complete-profile';
 
   static const chats = '/chats';
+  static const newChat = '/chats/new';
+  static const archivedChats = '/chats/archived';
+  static const starredMessages = '/chats/starred';
+  static String chat(String chatId) => '/chat/$chatId';
+  static String chatSearch(String chatId) => '/chat/$chatId/search';
   static const contacts = '/contacts';
   static const stories = '/stories';
   static const activity = '/activity';

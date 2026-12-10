@@ -35,7 +35,7 @@ recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 
 ### `users/{uid}/contacts/{contactUid}` — `{ addedAt, alias? }`
 ### `users/{uid}/chatSettings/{chatId}` — `{ muted, mutedUntil?, archived, pinned, pinnedAt? }`
-### `users/{uid}/starred/{messageId}` — `{ chatId, starredAt }`
+### `users/{uid}/starred/{messageId}` — `{ chatId, starredAt }` (mensajes destacados)
 ### `users/{uid}/devices/{deviceId}` — `{ platform, model, fcmToken, createdAt, lastActiveAt }`
 
 ### `chats/{chatId}`
@@ -46,7 +46,7 @@ recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 | `admins` | string[] | grupos/canales; en canales solo admins escriben |
 | `title`, `photoUrl`, `description` | | grupos/canales |
 | `createdBy`, `createdAt` | | inmutables |
-| `lastMessage` | map | `{ id, senderId, type, preview, createdAt }` |
+| `lastMessage` | map | `{ id, senderId, type, preview, createdAt }` — lo escribe quien envía; `onMessageUpdated` corrige `preview` al editar/eliminar |
 | `lastMessageAt` | timestamp | orden de la lista |
 | `memberState` | map | `{ uid: { deliveredAt, readAt } }` → estado de entrega |
 | `typing` | map | `{ uid: timestamp }` |

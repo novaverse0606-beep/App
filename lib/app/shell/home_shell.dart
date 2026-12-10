@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../features/chats/application/chat_providers.dart';
+import '../../features/chats/application/delivery_receipts.dart';
 import '../../shared/widgets/widgets.dart';
 
 /// Pantalla principal (Home): las 5 secciones con navegación inferior en
 /// teléfonos y riel lateral en tablets. Cada pestaña conserva su estado.
-class HomeShell extends StatelessWidget {
+class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
@@ -47,7 +50,14 @@ class HomeShell extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Confirma la entrega de mensajes mientras la app está abierta.
+    ref.watch(deliveryReceiptsProvider);
+    final unreadChats = ref.watch(unreadChatsCountProvider);
+    final items = [
+      for (final (i, d) in destinations.indexed)
+        i == 0 ? d.withBadge(unreadChats) : d,
+    ];
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
     if (wide) {
       return Scaffold(
@@ -62,9 +72,15 @@ class HomeShell extends StatelessWidget {
                 child: ZyncMark(size: 36),
               ),
               destinations: [
-                for (final d in destinations)
+                for (final d in items)
                   NavigationRailDestination(
-                    icon: Icon(d.icon),
+                    icon: Badge.count(
+                      count: d.badgeCount,
+                      isLabelVisible: d.badgeCount > 0,
+                      backgroundColor: AppColors.lime,
+                      textColor: AppColors.onLime,
+                      child: Icon(d.icon),
+                    ),
                     selectedIcon: Icon(d.selectedIcon),
                     label: Text(d.label),
                   ),
@@ -79,7 +95,7 @@ class HomeShell extends StatelessWidget {
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: ZyncNavigationBar(
-        destinations: destinations,
+        destinations: items,
         selectedIndex: navigationShell.currentIndex,
         onSelected: _select,
       ),

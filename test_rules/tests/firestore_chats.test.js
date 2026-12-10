@@ -2,7 +2,7 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp,
-  collection, query, where, arrayUnion, Timestamp,
+  collection, query, where, arrayUnion, arrayRemove, deleteField, Timestamp,
 } from 'firebase/firestore';
 import { createEnv, seed } from './helpers.js';
 
@@ -164,5 +164,64 @@ describe('chats', () => {
   it('los mensajes no se borran físicamente desde el cliente', async () => {
     const d = db('beto');
     await assertFails(writeBatch(d).delete(doc(d, `chats/${DIRECT}/messages/m1`)).commit());
+  });
+
+  // Escrituras exactamente como las hace la app (FirestoreMessageRepository /
+  // FirestoreChatRepository): si cambian allí, deben seguir pasando aquí.
+  it('escrituras reales del cliente', async () => {
+    const d = db('ana');
+    const b = writeBatch(d);
+    b.set(doc(d, `chats/${DIRECT}/messages/m3`), {
+      ...textMessage('ana'),
+      replyTo: { messageId: 'm1', senderId: 'beto', preview: 'Hola', type: 'text' },
+    });
+    b.update(doc(d, 'chats', DIRECT), {
+      lastMessage: { id: 'm3', senderId: 'ana', type: 'text', preview: 'Hola', createdAt: serverTimestamp() },
+      lastMessageAt: serverTimestamp(),
+      'memberState.ana.readAt': serverTimestamp(),
+      'memberState.ana.deliveredAt': serverTimestamp(),
+      'typing.ana': deleteField(),
+    });
+    await assertSucceeds(b.commit());
+
+    const chat = doc(d, 'chats', DIRECT);
+    await assertSucceeds(updateDoc(chat, { 'typing.ana': serverTimestamp() }));
+    await assertSucceeds(updateDoc(chat, { 'typing.ana': deleteField() }));
+    await assertSucceeds(updateDoc(chat, { 'memberState.ana.deliveredAt': serverTimestamp() }));
+    await assertSucceeds(updateDoc(chat, {
+      'memberState.ana.deliveredAt': serverTimestamp(),
+      'memberState.ana.readAt': serverTimestamp(),
+      'unread.ana': 0,
+    }));
+    // Fijar en chat directo: cualquiera de los dos.
+    await assertSucceeds(updateDoc(doc(db('beto'), 'chats', DIRECT), { pinnedMessageIds: arrayUnion('m1') }));
+    await assertSucceeds(updateDoc(chat, { pinnedMessageIds: arrayRemove('m1') }));
+    // En grupos solo administradores.
+    await assertFails(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { pinnedMessageIds: arrayUnion('m1') }));
+
+    // Eliminar para todos (como lo envía la app).
+    await assertSucceeds(updateDoc(doc(db('beto'), `chats/${DIRECT}/messages/m1`), {
+      deletedForAll: true, text: null, attachment: null, keywords: [], reactions: {},
+    }));
+    // Quitar reacción propia.
+    await assertSucceeds(updateDoc(doc(d, `chats/${DIRECT}/messages/m3`), { 'reactions.ana': '👍' }));
+    await assertSucceeds(updateDoc(doc(d, `chats/${DIRECT}/messages/m3`), { 'reactions.ana': deleteField() }));
+  });
+
+  it('abrir chat directo: se puede comprobar si existe', async () => {
+    await assertSucceeds(getDoc(doc(db('ana'), 'chats', 'direct_ana_carla')));
+    await assertFails(getDoc(doc(db('carla'), 'chats', DIRECT)));
+  });
+
+  it('ajustes privados por chat y destacados', async () => {
+    const d = db('ana');
+    await assertSucceeds(setDoc(doc(d, `users/ana/chatSettings/${DIRECT}`), {
+      muted: true, mutedUntil: null, archived: false, pinned: true, pinnedAt: Timestamp.now(),
+    }));
+    await assertFails(setDoc(doc(d, `users/beto/chatSettings/${DIRECT}`), {
+      muted: true, mutedUntil: null, archived: false, pinned: false, pinnedAt: null,
+    }));
+    await assertSucceeds(setDoc(doc(d, 'users/ana/starred/m1'), { chatId: DIRECT, starredAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(d, 'users/beto/starred/m1'), { chatId: DIRECT, starredAt: serverTimestamp() }));
   });
 });

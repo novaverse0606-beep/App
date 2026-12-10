@@ -27,5 +27,13 @@ abstract interface class MediaRepository {
     UploadProgress? onProgress,
   });
 
+  /// Copia un archivo existente a otra ruta (p. ej. al reenviar un adjunto
+  /// a otro chat, cuyas reglas exigen que el archivo viva en su carpeta).
+  Future<Result<UploadedFile>> copy({
+    required String fromPath,
+    required String toPath,
+    required String mimeType,
+  });
+
   Future<Result<void>> delete(String storagePath);
 }
