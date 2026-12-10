@@ -1,0 +1,298 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para Zync.
+// Modelo de datos: docs/DATA_MODEL.md. Pruebas: test_rules/.
+// Las Cloud Functions usan el Admin SDK y no pasan por estas reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- utilidades ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isUser(uid) { return signedIn() && me() == uid; }
+    function data() { return request.resource.data; }
+    function changedKeys() { return data().diff(resource.data).affectedKeys(); }
+    function onlyChanged(keys) { return changedKeys().hasOnly(keys); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function optStr(v, max) { return v == null || str(v, 0, max); }
+    function isNow(v) { return v == request.time; }
+    // Solo cambió la entrada [key] dentro del mapa [field].
+    function onlyOwnKey(field, key) {
+      return data().get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([key]);
+    }
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function usernameDoc(name) { return /databases/$(database)/documents/usernames/$(name); }
+
+    // ---------- usuarios ----------
+    function validProfile(d) {
+      return d.username is string && d.username.matches('^[a-z0-9_.]{3,24}$')
+        && str(d.displayName, 1, 50)
+        && str(d.bio, 0, 160)
+        && optStr(d.photoUrl, 2048)
+        && d.searchKeys is list && d.searchKeys.size() <= 300;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isUser(uid)
+        && data().keys().hasOnly(['username', 'displayName', 'bio', 'photoUrl', 'createdAt', 'searchKeys'])
+        && validProfile(data())
+        && isNow(data().createdAt)
+        && getAfter(usernameDoc(data().username)).data.uid == uid;
+      allow update: if isUser(uid)
+        && onlyChanged(['username', 'displayName', 'bio', 'photoUrl', 'searchKeys'])
+        && validProfile(data())
+        && (data().username == resource.data.username
+            || getAfter(usernameDoc(data().username)).data.uid == uid);
+      // El borrado de cuenta lo hace la Cloud Function `deleteAccount`.
+      allow delete: if false;
+
+      // Ajustes privados (privacidad, notificaciones, IA): solo el dueño.
+      match /private/{docId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid) && docId in ['settings', 'ai']
+          && (docId != 'ai' || validAiSettings(data()));
+      }
+
+      match /contacts/{contactUid} {
+        allow read, delete: if isUser(uid);
+        allow create: if isUser(uid) && contactUid != uid
+          && exists(userDoc(contactUid))
+          && data().keys().hasOnly(['addedAt', 'alias'])
+          && isNow(data().addedAt) && optStr(data().get('alias', null), 50);
+        allow update: if isUser(uid) && onlyChanged(['alias']) && optStr(data().alias, 50);
+      }
+
+      match /chatSettings/{chatId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && data().keys().hasOnly(['muted', 'mutedUntil', 'archived', 'pinned', 'pinnedAt'])
+          && data().muted is bool && data().archived is bool && data().pinned is bool;
+      }
+
+      match /starred/{messageId} {
+        allow read, delete: if isUser(uid);
+        allow create: if isUser(uid)
+          && data().keys().hasOnly(['chatId', 'starredAt'])
+          && str(data().chatId, 1, 200) && isNow(data().starredAt);
+      }
+
+      match /devices/{deviceId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && data().keys().hasOnly(['platform', 'model', 'fcmToken', 'createdAt', 'lastActiveAt', 'appVersion'])
+          && str(data().platform, 1, 20) && optStr(data().get('fcmToken', null), 4096);
+      }
+    }
+
+    function validAiSettings(d) {
+      return d.keys().hasOnly(['enabled', 'learningEnabled', 'transcriptionEnabled',
+                               'authorizedChatIds', 'includeOthersMessages', 'updatedAt'])
+        && d.enabled is bool && d.learningEnabled is bool
+        && d.transcriptionEnabled is bool && d.includeOthersMessages is bool
+        && d.authorizedChatIds is list && d.authorizedChatIds.size() <= 500;
+    }
+
+    // Reserva de nombres de usuario únicos.
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_.]{3,24}$')
+        && data().keys().hasOnly(['uid']) && data().uid == me()
+        && getAfter(userDoc(me())).data.username == name;
+      allow delete: if signedIn() && resource.data.uid == me()
+        && getAfter(userDoc(me())).data.username != name;
+      allow update: if false;
+    }
+
+    // Presencia: la escribe solo la Cloud Function que refleja RTDB.
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ---------- chats ----------
+    function chatPath(chatId) { return /databases/$(database)/documents/chats/$(chatId); }
+    function isMemberOf(chat) { return signedIn() && me() in chat.members; }
+    function isAdminOf(chat) { return signedIn() && me() in chat.get('admins', []); }
+    function canPostIn(chat) {
+      return isMemberOf(chat) && (chat.type != 'channel' || isAdminOf(chat));
+    }
+
+    function validNewChat(chatId, d) {
+      return d.keys().hasOnly(['type', 'members', 'admins', 'title', 'photoUrl', 'description',
+                               'createdBy', 'createdAt', 'lastMessage', 'lastMessageAt',
+                               'memberState', 'typing', 'unread', 'pinnedMessageIds'])
+        && d.createdBy == me() && isNow(d.createdAt) && isNow(d.lastMessageAt)
+        && d.lastMessage == null
+        && d.memberState == {} && d.typing == {} && d.unread == {}
+        && d.pinnedMessageIds == []
+        && d.members is list && me() in d.members
+        && (
+          (d.type == 'direct'
+            && d.members.size() == 2 && d.members[0] < d.members[1]
+            && chatId == 'direct_' + d.members[0] + '_' + d.members[1]
+            && d.admins == []
+            && exists(userDoc(d.members[0])) && exists(userDoc(d.members[1])))
+          ||
+          ((d.type == 'group' || d.type == 'channel')
+            && d.members.size() <= 256
+            && d.admins == [me()]
+            && str(d.title, 1, 64) && optStr(d.get('description', null), 500)
+            && optStr(d.get('photoUrl', null), 2048))
+        );
+    }
+
+    // Último mensaje: solo lo puede escribir quien lo envía, con hora del servidor.
+    function validLastMessage(chat) {
+      return !('lastMessage' in changedKeys() || 'lastMessageAt' in changedKeys())
+        || (canPostIn(chat)
+            && data().lastMessage.senderId == me()
+            && str(data().lastMessage.preview, 0, 120)
+            && isNow(data().lastMessageAt));
+    }
+
+    // Estado propio: entrega/lectura, escribiendo y contador (solo a 0).
+    function validOwnState() {
+      return onlyOwnKey('memberState', me())
+        && onlyOwnKey('typing', me())
+        && onlyOwnKey('unread', me())
+        && (!(me() in data().get('unread', {})) || data().unread[me()] == 0);
+    }
+
+    match /chats/{chatId} {
+      // `resource == null` permite comprobar si un chat directo ya existe.
+      allow get: if signedIn() && (resource == null || isMemberOf(resource.data));
+      allow list: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && validNewChat(chatId, data());
+
+      allow update: if isMemberOf(resource.data) && (
+        // 1) Miembro: estado propio y/o último mensaje.
+        (onlyChanged(['memberState', 'typing', 'unread', 'lastMessage', 'lastMessageAt'])
+          && validOwnState() && validLastMessage(resource.data))
+        ||
+        // 2) Administrador de grupo/canal: información y miembros.
+        (resource.data.type != 'direct' && isAdminOf(resource.data)
+          && onlyChanged(['title', 'photoUrl', 'description', 'members', 'admins', 'pinnedMessageIds'])
+          && str(data().title, 1, 64)
+          && data().members.size() <= 256 && data().members.size() >= 1
+          && data().admins.size() >= 1 && data().members.hasAll(data().admins))
+        ||
+        // 3) Chat directo: cualquiera de los dos fija/desfija mensajes.
+        (resource.data.type == 'direct' && onlyChanged(['pinnedMessageIds'])
+          && data().pinnedMessageIds.size() <= 50)
+        ||
+        // 4) Salir del grupo/canal (quitarse a uno mismo).
+        (resource.data.type != 'direct' && onlyChanged(['members', 'admins'])
+          && data().members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+          && data().admins.toSet() == resource.data.admins.toSet().difference([me()].toSet()))
+      );
+      allow delete: if false;
+
+      // ---------- mensajes ----------
+      match /messages/{messageId} {
+        function chat() { return get(chatPath(chatId)).data; }
+        function validAttachment(a) {
+          return a == null || (a.storagePath is string
+            && a.storagePath.matches('chats/' + chatId + '/(images|files|voice)/.+')
+            && str(a.url, 1, 4096) && a.sizeBytes is int && a.sizeBytes <= 52428800);
+        }
+
+        allow read: if isMemberOf(chat());
+
+        allow create: if canPostIn(chat())
+          && data().keys().hasOnly(['senderId', 'type', 'text', 'enc', 'attachment', 'replyTo',
+                                    'forwardedFrom', 'reactions', 'keywords', 'deletedForAll',
+                                    'deletedFor', 'createdAt'])
+          && data().senderId == me()
+          && data().type in ['text', 'image', 'file', 'voice']
+          && optStr(data().text, 4000)
+          && (data().type != 'text' || str(data().text, 1, 4000))
+          && (data().type == 'text' || data().attachment != null)
+          && validAttachment(data().get('attachment', null))
+          && data().enc is string
+          && data().reactions == {} && data().deletedForAll == false && data().deletedFor == []
+          && data().keywords is list && data().keywords.size() <= 30
+          && isNow(data().createdAt);
+
+        allow update: if isMemberOf(chat()) && (
+          // Editar texto propio.
+          (resource.data.senderId == me() && resource.data.type == 'text'
+            && !resource.data.deletedForAll
+            && onlyChanged(['text', 'editedAt', 'keywords'])
+            && str(data().text, 1, 4000) && isNow(data().editedAt)
+            && data().keywords.size() <= 30)
+          ||
+          // Eliminar para todos (autor o administrador).
+          ((resource.data.senderId == me() || isAdminOf(chat()))
+            && onlyChanged(['deletedForAll', 'text', 'attachment', 'keywords', 'reactions', 'transcript'])
+            && data().deletedForAll == true && data().text == null
+            && data().get('attachment', null) == null && data().keywords == [])
+          ||
+          // Reaccionar (una reacción por usuario).
+          (onlyChanged(['reactions']) && onlyOwnKey('reactions', me())
+            && (!(me() in data().reactions) || str(data().reactions[me()], 1, 16)))
+          ||
+          // Eliminar para mí.
+          (onlyChanged(['deletedFor'])
+            && data().deletedFor.toSet() == resource.data.deletedFor.toSet().union([me()].toSet()))
+        );
+        allow delete: if false;
+      }
+    }
+
+    // ---------- historias ----------
+    match /stories/{storyId} {
+      function canSee(s) {
+        return signedIn() && (s.authorId == me() || s.audience == 'everyone' || me() in s.viewerIds);
+      }
+
+      allow read: if canSee(resource.data);
+      allow create: if signedIn()
+        && data().keys().hasOnly(['authorId', 'type', 'mediaUrl', 'text', 'background',
+                                  'audience', 'viewerIds', 'createdAt', 'expiresAt'])
+        && data().authorId == me()
+        && data().type in ['image', 'text']
+        && data().audience in ['contacts', 'everyone']
+        && data().viewerIds is list && data().viewerIds.size() <= 2000
+        && optStr(data().get('text', null), 700)
+        && (data().type != 'image' || str(data().mediaUrl, 1, 4096))
+        && isNow(data().createdAt)
+        && data().expiresAt > request.time
+        && data().expiresAt <= request.time + duration.value(25, 'h');
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.authorId == me();
+
+      match /viewers/{viewerId} {
+        function story() { return get(/databases/$(database)/documents/stories/$(storyId)).data; }
+        allow read: if signedIn() && (story().authorId == me() || viewerId == me());
+        allow create, update: if isUser(viewerId) && canSee(story())
+          && data().keys().hasOnly(['viewedAt', 'reaction'])
+          && optStr(data().get('reaction', null), 16);
+      }
+    }
+
+    // ---------- actividad (la crean Cloud Functions) ----------
+    match /notifications/{uid}/items/{itemId} {
+      allow read, delete: if isUser(uid);
+      allow update: if isUser(uid) && onlyChanged(['read']) && data().read is bool;
+      allow create: if false;
+    }
+
+    // ---------- AI_CORE: memoria aislada por usuario ----------
+    match /aiMemory/{uid}/entries/{entryId} {
+      allow read, delete: if isUser(uid);
+      allow create: if isUser(uid)
+        && data().keys().hasOnly(['text', 'kind', 'embedding', 'source', 'createdAt', 'lastUsedAt'])
+        && str(data().text, 1, 2000)
+        && data().kind in ['fact', 'preference', 'summary']
+        && isNow(data().createdAt);
+      allow update: if isUser(uid) && onlyChanged(['lastUsedAt']);
+    }
+
+    // Todo lo demás: denegado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

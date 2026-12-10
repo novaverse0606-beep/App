@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// Reglas de Firebase Storage. Rutas: docs/DATA_MODEL.md.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function maxMB(mb) { return request.resource.size <= mb * 1024 * 1024; }
+    function isImage() { return request.resource.contentType.matches('image/.*'); }
+    function isAudio() { return request.resource.contentType.matches('audio/.*'); }
+    function chatMembers(chatId) {
+      return firestore.get(/databases/(default)/documents/chats/$(chatId)).data.members;
+    }
+    function isChatMember(chatId) { return signedIn() && request.auth.uid in chatMembers(chatId); }
+    // El cliente guarda su uid en los metadatos al subir.
+    function uploadedByMe() { return request.resource.metadata.uploaderUid == request.auth.uid; }
+    function iUploaded() { return resource.metadata.uploaderUid == request.auth.uid; }
+
+    match /users/{uid}/avatar/{file} {
+      allow read: if signedIn();
+      allow write: if isUser(uid) && (request.resource == null || (isImage() && maxMB(5)));
+    }
+
+    match /chats/{chatId}/images/{file} {
+      allow read: if isChatMember(chatId);
+      allow create: if isChatMember(chatId) && uploadedByMe() && isImage() && maxMB(15);
+      allow delete: if isChatMember(chatId) && iUploaded();
+    }
+
+    match /chats/{chatId}/files/{file} {
+      allow read: if isChatMember(chatId);
+      allow create: if isChatMember(chatId) && uploadedByMe() && maxMB(50);
+      allow delete: if isChatMember(chatId) && iUploaded();
+    }
+
+    match /chats/{chatId}/voice/{file} {
+      allow read: if isChatMember(chatId);
+      allow create: if isChatMember(chatId) && uploadedByMe() && isAudio() && maxMB(10);
+      allow delete: if isChatMember(chatId) && iUploaded();
+    }
+
+    match /groups/{chatId}/photo/{file} {
+      allow read: if signedIn();
+      allow write: if isChatMember(chatId)
+        && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.admins
+        && (request.resource == null || (isImage() && maxMB(5)));
+    }
+
+    match /stories/{uid}/{file} {
+      allow read: if signedIn();
+      allow create: if isUser(uid) && isImage() && maxMB(15);
+      allow delete: if isUser(uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
