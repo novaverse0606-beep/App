@@ -6,8 +6,11 @@ abstract interface class MessageRepository {
   Stream<List<Message>> watchMessages(String chatId, {int limit = 50});
 
   /// Paginación hacia atrás.
-  Future<Result<List<Message>>> loadOlder(String chatId,
-      {required DateTime before, int limit = 50});
+  Future<Result<List<Message>>> loadOlder(
+    String chatId, {
+    required DateTime before,
+    int limit = 50,
+  });
 
   /// Envía y actualiza `lastMessage` del chat en un mismo batch.
   Future<Result<String>> send(String senderUid, OutgoingMessage message);
@@ -20,13 +23,23 @@ abstract interface class MessageRepository {
 
   /// [emoji] `null` quita la reacción.
   Future<Result<void>> react(
-      String chatId, String messageId, String uid, String? emoji);
+    String chatId,
+    String messageId,
+    String uid,
+    String? emoji,
+  );
 
   Future<Result<void>> forward(
-      String senderUid, Message original, List<String> targetChatIds);
+    String senderUid,
+    Message original,
+    List<String> targetChatIds,
+  );
 
   Future<Result<void>> setStarred(
-      String uid, Message message, {required bool starred});
+    String uid,
+    Message message, {
+    required bool starred,
+  });
 
   Stream<Set<String>> watchStarredIds(String uid);
 

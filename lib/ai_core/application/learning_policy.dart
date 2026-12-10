@@ -55,9 +55,10 @@ abstract final class LearningPolicy {
     required Message message,
   }) =>
       evaluate(
-          ownerUid: ownerUid,
-          settings: settings,
-          chat: chat,
-          message: message) ==
+        ownerUid: ownerUid,
+        settings: settings,
+        chat: chat,
+        message: message,
+      ) ==
       null;
 }

@@ -13,12 +13,17 @@ void main() {
       expect(ok.map((v) => v * 3).valueOrNull, 6);
       const err = Result<int>.err(NotFoundFailure());
       expect(err.map((v) => v * 3).failureOrNull, isA<NotFoundFailure>());
-      expect(err.fold((_) => 'ok', (f) => f.message), 'No se encontró el elemento.');
+      expect(
+        err.fold((_) => 'ok', (f) => f.message),
+        'No se encontró el elemento.',
+      );
     });
 
     test('guard captura excepciones', () async {
-      final r = await guard<int>(() async => throw StateError('x'),
-          mapError: (e) => UnexpectedFailure(cause: e));
+      final r = await guard<int>(
+        () async => throw StateError('x'),
+        mapError: (e) => UnexpectedFailure(cause: e),
+      );
       expect(r.isOk, isFalse);
       expect(r.failureOrNull!.cause, isA<StateError>());
     });
@@ -31,12 +36,19 @@ void main() {
 
     test('prefijos de cada palabra', () {
       final keys = SearchKeys.prefixes(['ana_99', 'Ana López']);
-      expect(keys, containsAll(['a', 'an', 'ana', 'ana_99', 'l', 'lo', 'lopez']));
+      expect(
+        keys,
+        containsAll(['a', 'an', 'ana', 'ana_99', 'l', 'lo', 'lopez']),
+      );
       expect(keys.toSet().length, keys.length);
     });
 
     test('keywords únicas, ≥ 2 caracteres y limitadas', () {
-      expect(SearchKeys.keywords('Hola, hola! ¿Qué tal? y'), ['hola', 'que', 'tal']);
+      expect(SearchKeys.keywords('Hola, hola! ¿Qué tal? y'), [
+        'hola',
+        'que',
+        'tal',
+      ]);
       final many = List.generate(50, (i) => 'p$i').join(' ');
       expect(SearchKeys.keywords(many).length, 30);
     });
@@ -54,17 +66,24 @@ void main() {
 
   group('mapFirebaseError', () {
     test('auth', () {
-      final f = mapFirebaseError(FirebaseAuthException(code: 'email-already-in-use'));
+      final f = mapFirebaseError(
+        FirebaseAuthException(code: 'email-already-in-use'),
+      );
       expect(f, isA<AuthFailure>());
       expect(f.message, contains('Ya existe'));
     });
     test('firestore', () {
-      expect(mapFirebaseError(FirebaseException(plugin: 'x', code: 'permission-denied')),
-          isA<PermissionFailure>());
-      expect(mapFirebaseError(FirebaseException(plugin: 'x', code: 'unavailable')),
-          isA<NetworkFailure>());
+      expect(
+        mapFirebaseError(
+          FirebaseException(plugin: 'x', code: 'permission-denied'),
+        ),
+        isA<PermissionFailure>(),
+      );
+      expect(
+        mapFirebaseError(FirebaseException(plugin: 'x', code: 'unavailable')),
+        isA<NetworkFailure>(),
+      );
       expect(mapFirebaseError(Exception('?')), isA<UnexpectedFailure>());
     });
   });
-
 }

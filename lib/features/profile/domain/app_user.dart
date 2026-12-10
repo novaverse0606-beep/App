@@ -22,7 +22,9 @@ class AppUser {
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'))
       ..removeWhere((p) => p.isEmpty);
-    if (parts.isEmpty) return username.isEmpty ? '?' : username[0].toUpperCase();
+    if (parts.isEmpty) {
+      return username.isEmpty ? '?' : username[0].toUpperCase();
+    }
     final first = parts.first[0];
     final second = parts.length > 1 ? parts[1][0] : '';
     return (first + second).toUpperCase();
@@ -34,15 +36,14 @@ class AppUser {
     String? bio,
     String? photoUrl,
     bool clearPhoto = false,
-  }) =>
-      AppUser(
-        uid: uid,
-        username: username ?? this.username,
-        displayName: displayName ?? this.displayName,
-        bio: bio ?? this.bio,
-        photoUrl: clearPhoto ? null : (photoUrl ?? this.photoUrl),
-        createdAt: createdAt,
-      );
+  }) => AppUser(
+    uid: uid,
+    username: username ?? this.username,
+    displayName: displayName ?? this.displayName,
+    bio: bio ?? this.bio,
+    photoUrl: clearPhoto ? null : (photoUrl ?? this.photoUrl),
+    createdAt: createdAt,
+  );
 
   @override
   bool operator ==(Object other) =>

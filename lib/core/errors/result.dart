@@ -10,14 +10,14 @@ sealed class Result<T> {
   bool get isOk => this is Ok<T>;
 
   T? get valueOrNull => switch (this) {
-        Ok<T>(:final value) => value,
-        Err<T>() => null,
-      };
+    Ok<T>(:final value) => value,
+    Err<T>() => null,
+  };
 
   AppFailure? get failureOrNull => switch (this) {
-        Ok<T>() => null,
-        Err<T>(:final failure) => failure,
-      };
+    Ok<T>() => null,
+    Err<T>(:final failure) => failure,
+  };
 
   R fold<R>(R Function(T value) onOk, R Function(AppFailure failure) onErr) =>
       switch (this) {
@@ -26,9 +26,9 @@ sealed class Result<T> {
       };
 
   Result<R> map<R>(R Function(T value) transform) => switch (this) {
-        Ok<T>(:final value) => Result.ok(transform(value)),
-        Err<T>(:final failure) => Result.err(failure),
-      };
+    Ok<T>(:final value) => Result.ok(transform(value)),
+    Err<T>(:final failure) => Result.err(failure),
+  };
 }
 
 final class Ok<T> extends Result<T> {

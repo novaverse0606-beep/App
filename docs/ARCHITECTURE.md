@@ -125,7 +125,7 @@ Políticas obligatorias (aplicadas en `application/`, no en la UI):
 ## 7. Plan por etapas
 
 1. **Arquitectura** — proyecto, dependencias, capas, contratos, modelo de datos, docs. ✅
-2. Sistema visual y componentes reutilizables.
+2. **Sistema visual y componentes reutilizables.** ✅ (ver `docs/DESIGN_SYSTEM.md`)
 3. Autenticación y perfiles (+ reglas de usuarios/usernames).
 4. Mensajería en tiempo real (+ reglas de chats/mensajes, Storage).
 5. Mensajes de voz.

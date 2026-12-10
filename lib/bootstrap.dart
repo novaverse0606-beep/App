@@ -6,6 +6,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,10 +23,13 @@ import 'firebase_options.dart';
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = AppConfig.fromEnvironment();
+  _registerFontLicense();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   try {
     await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform);
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     if (config.useEmulators) await _connectEmulators(config.emulatorHost);
   } on FirebaseNotConfiguredException catch (e) {
     runApp(ConfigurationErrorApp(details: e.toString()));
@@ -39,10 +45,12 @@ Future<void> bootstrap() async {
     // Etapa 9: enviar a Crashlytics.
   };
 
-  runApp(ProviderScope(
-    overrides: [appConfigProvider.overrideWithValue(config)],
-    child: const ZyncApp(),
-  ));
+  runApp(
+    ProviderScope(
+      overrides: [appConfigProvider.overrideWithValue(config)],
+      child: const ZyncApp(),
+    ),
+  );
 }
 
 Future<void> _connectEmulators(String host) async {
@@ -52,4 +60,12 @@ Future<void> _connectEmulators(String host) async {
   FirebaseDatabase.instance.useDatabaseEmulator(host, 9000);
   FirebaseFunctions.instance.useFunctionsEmulator(host, 5001);
   debugPrint('Conectado a Firebase Emulator Suite en $host');
+}
+
+/// Inter se distribuye bajo SIL Open Font License: se muestra en "Licencias".
+void _registerFontLicense() {
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/fonts/inter/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Inter'], text);
+  });
 }

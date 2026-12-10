@@ -12,12 +12,13 @@ sealed class AppFailure {
   final Object? cause;
 
   @override
-  String toString() => '$runtimeType: $message${cause == null ? '' : ' ($cause)'}';
+  String toString() =>
+      '$runtimeType: $message${cause == null ? '' : ' ($cause)'}';
 }
 
 class NetworkFailure extends AppFailure {
   const NetworkFailure({super.cause})
-      : super('Sin conexión. Revisa tu red e inténtalo de nuevo.');
+    : super('Sin conexión. Revisa tu red e inténtalo de nuevo.');
 }
 
 class AuthFailure extends AppFailure {
@@ -25,9 +26,10 @@ class AuthFailure extends AppFailure {
 }
 
 class PermissionFailure extends AppFailure {
-  const PermissionFailure(
-      [super.message = 'No tienes permiso para realizar esta acción.', Object? cause])
-      : super(cause: cause);
+  const PermissionFailure([
+    super.message = 'No tienes permiso para realizar esta acción.',
+    Object? cause,
+  ]) : super(cause: cause);
 }
 
 class NotFoundFailure extends AppFailure {
@@ -44,5 +46,5 @@ class ConflictFailure extends AppFailure {
 
 class UnexpectedFailure extends AppFailure {
   const UnexpectedFailure({super.cause})
-      : super('Ocurrió un error inesperado. Inténtalo de nuevo.');
+    : super('Ocurrió un error inesperado. Inténtalo de nuevo.');
 }

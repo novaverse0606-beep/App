@@ -22,8 +22,10 @@ abstract interface class MemoryRepository {
   });
 
   Future<Result<List<ScoredMemory>>> searchSimilar(
-      String uid, List<double> queryEmbedding,
-      {int limit = 8});
+    String uid,
+    List<double> queryEmbedding, {
+    int limit = 8,
+  });
 
   Future<Result<void>> delete(String uid, String entryId);
 

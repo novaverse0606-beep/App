@@ -22,31 +22,48 @@ abstract interface class ChatRepository {
     File? photo,
   });
 
-  Future<Result<void>> updateGroupInfo(String chatId,
-      {String? title, String? description, File? photo});
+  Future<Result<void>> updateGroupInfo(
+    String chatId, {
+    String? title,
+    String? description,
+    File? photo,
+  });
 
   Future<Result<void>> addMembers(String chatId, List<String> uids);
 
   Future<Result<void>> removeMember(String chatId, String uid);
 
-  Future<Result<void>> setAdmin(String chatId, String uid, {required bool admin});
+  Future<Result<void>> setAdmin(
+    String chatId,
+    String uid, {
+    required bool admin,
+  });
 
   Future<Result<void>> leave(String chatId, String uid);
 
-  Future<Result<void>> setTyping(String chatId, String uid,
-      {required bool typing});
+  Future<Result<void>> setTyping(
+    String chatId,
+    String uid, {
+    required bool typing,
+  });
 
   Future<Result<void>> markDelivered(String chatId, String uid);
 
   /// Marca leído y reinicia el contador de no leídos.
   Future<Result<void>> markRead(String chatId, String uid);
 
-  Future<Result<void>> setPinnedMessage(String chatId, String messageId,
-      {required bool pinned});
+  Future<Result<void>> setPinnedMessage(
+    String chatId,
+    String messageId, {
+    required bool pinned,
+  });
 
   /// Ajustes privados (silenciar / archivar / fijar) de todos los chats.
   Stream<Map<String, ChatSettings>> watchChatSettings(String uid);
 
   Future<Result<void>> updateChatSettings(
-      String uid, String chatId, ChatSettings settings);
+    String uid,
+    String chatId,
+    ChatSettings settings,
+  );
 }

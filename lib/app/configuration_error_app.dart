@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
+import '../core/theme/app_tokens.dart';
+import '../shared/widgets/zync_logo.dart';
 
 /// Se muestra cuando Firebase no está configurado o no pudo iniciarse.
+/// Es la alternativa honesta a arrancar con datos falsos.
 class ConfigurationErrorApp extends StatelessWidget {
   const ConfigurationErrorApp({super.key, required this.details});
 
@@ -12,41 +16,50 @@ class ConfigurationErrorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        backgroundColor: AppColors.black,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.cloud_off_rounded,
-                    color: AppColors.lime, size: 48),
-                const SizedBox(height: 24),
-                const Text(
-                  'Configuración pendiente',
-                  style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'La app necesita un proyecto Firebase. Sigue los pasos de '
-                  'docs/FIREBASE_SETUP.md y vuelve a compilar.',
-                  style: TextStyle(color: AppColors.greyLight, fontSize: 15),
-                ),
-                const SizedBox(height: 16),
-                Text(details,
-                    style: const TextStyle(
+      theme: AppTheme.dark,
+      home: Builder(
+        builder: (context) {
+          final text = Theme.of(context).textTheme;
+          return Scaffold(
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const ZyncMark(size: 56),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text('Configuración pendiente', style: text.headlineSmall),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'La app necesita un proyecto Firebase. Sigue los pasos de '
+                      'docs/FIREBASE_SETUP.md y vuelve a compilar.',
+                      style: text.bodyLarge!.copyWith(
                         color: AppColors.greyLight,
-                        fontSize: 12,
-                        fontFamily: 'monospace')),
-              ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: const BoxDecoration(
+                        color: AppColors.greyDark,
+                        borderRadius: AppRadius.mdAll,
+                      ),
+                      child: Text(
+                        details,
+                        style: text.bodySmall!.copyWith(
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

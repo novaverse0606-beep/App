@@ -9,7 +9,10 @@ abstract final class MessageMapper {
     bool isPending = false,
   }) {
     final type = FirestoreRead.enumByName(
-        MessageType.values, data['type'], MessageType.text);
+      MessageType.values,
+      data['type'],
+      MessageType.text,
+    );
     return Message(
       id: id,
       chatId: chatId,
@@ -37,49 +40,48 @@ abstract final class MessageMapper {
     required String? encryptedText,
     required String encryption,
     required List<String> keywords,
-  }) =>
-      {
-        'senderId': senderId,
-        'type': message.type.name,
-        'text': encryptedText,
-        'enc': encryption,
-        'attachment': message.attachment == null
-            ? null
-            : attachmentToMap(message.attachment!),
-        'replyTo': message.replyTo == null ? null : replyToMap(message.replyTo!),
-        'forwardedFrom': message.forwardedFrom == null
-            ? null
-            : {
-                'chatId': message.forwardedFrom!.chatId,
-                'messageId': message.forwardedFrom!.messageId,
-                'senderId': message.forwardedFrom!.senderId,
-              },
-        'reactions': <String, String>{},
-        'keywords': keywords,
-        'deletedForAll': false,
-        'deletedFor': <String>[],
-        'createdAt': writeDate(null),
-      };
+  }) => {
+    'senderId': senderId,
+    'type': message.type.name,
+    'text': encryptedText,
+    'enc': encryption,
+    'attachment': message.attachment == null
+        ? null
+        : attachmentToMap(message.attachment!),
+    'replyTo': message.replyTo == null ? null : replyToMap(message.replyTo!),
+    'forwardedFrom': message.forwardedFrom == null
+        ? null
+        : {
+            'chatId': message.forwardedFrom!.chatId,
+            'messageId': message.forwardedFrom!.messageId,
+            'senderId': message.forwardedFrom!.senderId,
+          },
+    'reactions': <String, String>{},
+    'keywords': keywords,
+    'deletedForAll': false,
+    'deletedFor': <String>[],
+    'createdAt': writeDate(null),
+  };
 
   static Map<String, Object?> attachmentToMap(MessageAttachment a) => {
-        'url': a.url,
-        'storagePath': a.storagePath,
-        'mimeType': a.mimeType,
-        'sizeBytes': a.sizeBytes,
-        if (a.name != null) 'name': a.name,
-        if (a.width != null) 'width': a.width,
-        if (a.height != null) 'height': a.height,
-        if (a.durationMs != null) 'durationMs': a.durationMs,
-        if (a.waveform.isNotEmpty) 'waveform': a.waveform,
-      };
+    'url': a.url,
+    'storagePath': a.storagePath,
+    'mimeType': a.mimeType,
+    'sizeBytes': a.sizeBytes,
+    if (a.name != null) 'name': a.name,
+    if (a.width != null) 'width': a.width,
+    if (a.height != null) 'height': a.height,
+    if (a.durationMs != null) 'durationMs': a.durationMs,
+    if (a.waveform.isNotEmpty) 'waveform': a.waveform,
+  };
 
   static Map<String, Object?> replyToMap(ReplyReference r) => {
-        'messageId': r.messageId,
-        'senderId': r.senderId,
-        'preview': r.preview,
-        'type': r.type.name,
-        if (r.storyId != null) 'storyId': r.storyId,
-      };
+    'messageId': r.messageId,
+    'senderId': r.senderId,
+    'preview': r.preview,
+    'type': r.type.name,
+    if (r.storyId != null) 'storyId': r.storyId,
+  };
 
   static MessageAttachment? _attachment(Object? raw) {
     if (raw is! Map) return null;
@@ -97,9 +99,9 @@ abstract final class MessageMapper {
       durationMs: FirestoreRead.integer(m['durationMs']),
       waveform: m['waveform'] is List
           ? (m['waveform']! as List)
-              .whereType<num>()
-              .map((v) => v.toDouble().clamp(0.0, 1.0))
-              .toList(growable: false)
+                .whereType<num>()
+                .map((v) => v.toDouble().clamp(0.0, 1.0))
+                .toList(growable: false)
           : const [],
     );
   }
@@ -112,7 +114,10 @@ abstract final class MessageMapper {
       senderId: FirestoreRead.string(m['senderId']),
       preview: FirestoreRead.string(m['preview']),
       type: FirestoreRead.enumByName(
-          MessageType.values, m['type'], MessageType.text),
+        MessageType.values,
+        m['type'],
+        MessageType.text,
+      ),
       storyId: FirestoreRead.stringOrNull(m['storyId']),
     );
   }
@@ -132,7 +137,10 @@ abstract final class MessageMapper {
     final m = FirestoreRead.map(raw);
     return Transcript(
       status: FirestoreRead.enumByName(
-          TranscriptStatus.values, m['status'], TranscriptStatus.pending),
+        TranscriptStatus.values,
+        m['status'],
+        TranscriptStatus.pending,
+      ),
       text: FirestoreRead.stringOrNull(m['text']),
       language: FirestoreRead.stringOrNull(m['lang']),
     );

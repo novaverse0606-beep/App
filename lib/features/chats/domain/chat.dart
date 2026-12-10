@@ -86,12 +86,14 @@ class Chat {
   int unreadFor(String uid) => unreadCounts[uid] ?? 0;
 
   /// Usuarios (excepto [myUid]) que escribieron hace menos de [timeout].
-  List<String> typingUsers(String myUid,
-          {required DateTime now, required Duration timeout}) =>
-      [
-        for (final e in typing.entries)
-          if (e.key != myUid && now.difference(e.value) < timeout) e.key,
-      ];
+  List<String> typingUsers(
+    String myUid, {
+    required DateTime now,
+    required Duration timeout,
+  }) => [
+    for (final e in typing.entries)
+      if (e.key != myUid && now.difference(e.value) < timeout) e.key,
+  ];
 }
 
 /// Ajustes privados de un usuario sobre un chat
@@ -125,12 +127,11 @@ class ChatSettings {
     bool? archived,
     bool? pinned,
     DateTime? pinnedAt,
-  }) =>
-      ChatSettings(
-        muted: muted ?? this.muted,
-        mutedUntil: clearMutedUntil ? null : (mutedUntil ?? this.mutedUntil),
-        archived: archived ?? this.archived,
-        pinned: pinned ?? this.pinned,
-        pinnedAt: pinnedAt ?? this.pinnedAt,
-      );
+  }) => ChatSettings(
+    muted: muted ?? this.muted,
+    mutedUntil: clearMutedUntil ? null : (mutedUntil ?? this.mutedUntil),
+    archived: archived ?? this.archived,
+    pinned: pinned ?? this.pinned,
+    pinnedAt: pinnedAt ?? this.pinnedAt,
+  );
 }

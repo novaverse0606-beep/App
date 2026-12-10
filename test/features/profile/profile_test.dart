@@ -11,7 +11,15 @@ void main() {
       }
     });
     test('inválidos', () {
-      for (final u in ['ab', 'a' * 25, 'ana lópez', 'ana!', '.ana', 'ana.', 'a..b']) {
+      for (final u in [
+        'ab',
+        'a' * 25,
+        'ana lópez',
+        'ana!',
+        '.ana',
+        'ana.',
+        'a..b',
+      ]) {
         expect(ProfileValidator.username(u), isNotNull, reason: u);
       }
     });
@@ -24,8 +32,18 @@ void main() {
   });
 
   test('iniciales', () {
-    expect(const AppUser(uid: '1', username: 'ana', displayName: 'Ana López').initials, 'AL');
-    expect(const AppUser(uid: '1', username: 'ana', displayName: '').initials, 'A');
+    expect(
+      const AppUser(
+        uid: '1',
+        username: 'ana',
+        displayName: 'Ana López',
+      ).initials,
+      'AL',
+    );
+    expect(
+      const AppUser(uid: '1', username: 'ana', displayName: '').initials,
+      'A',
+    );
   });
 
   test('UserMapper ida y vuelta', () {

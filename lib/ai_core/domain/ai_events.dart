@@ -12,7 +12,11 @@ sealed class AiEvent {
 
 /// Un mensaje fue enviado o recibido por [ownerUid].
 class MessageObserved extends AiEvent {
-  const MessageObserved(super.ownerUid, {required this.chat, required this.message});
+  const MessageObserved(
+    super.ownerUid, {
+    required this.chat,
+    required this.message,
+  });
 
   final Chat chat;
   final Message message;
@@ -20,8 +24,11 @@ class MessageObserved extends AiEvent {
 
 /// Llegó o se envió una nota de voz que podría transcribirse.
 class VoiceMessageObserved extends AiEvent {
-  const VoiceMessageObserved(super.ownerUid,
-      {required this.chat, required this.message});
+  const VoiceMessageObserved(
+    super.ownerUid, {
+    required this.chat,
+    required this.message,
+  });
 
   final Chat chat;
   final Message message;

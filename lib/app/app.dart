@@ -1,38 +1,32 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/config/app_constants.dart';
-import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
+import 'router/app_router.dart';
 
-/// Raíz de la aplicación. En la Etapa 2 se incorporan el tema completo y el
-/// router; en la Etapa 3 el flujo de autenticación.
-class ZyncApp extends StatelessWidget {
+/// Raíz de la aplicación.
+class ZyncApp extends ConsumerWidget {
   const ZyncApp({super.key});
 
+  static const supportedLocales = [Locale('es'), Locale('en')];
+
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.black,
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.lime,
-          surface: AppColors.blackSecondary,
-        ),
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            AppStrings.appName,
-            style: TextStyle(
-              color: AppColors.lime,
-              fontSize: 40,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2,
-            ),
-          ),
-        ),
+      theme: AppTheme.dark,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.dark,
+      routerConfig: ref.watch(routerProvider),
+      // Español primero: es el idioma por defecto si el del sistema no está.
+      supportedLocales: supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.systemOverlay,
+        child: child ?? const SizedBox.shrink(),
       ),
     );
   }

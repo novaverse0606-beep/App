@@ -4,10 +4,12 @@ class AppConfig {
 
   /// Lee la configuración de los `--dart-define` de compilación.
   factory AppConfig.fromEnvironment() => const AppConfig(
-        useEmulators: bool.fromEnvironment('USE_EMULATORS'),
-        emulatorHost:
-            String.fromEnvironment('EMULATOR_HOST', defaultValue: '10.0.2.2'),
-      );
+    useEmulators: bool.fromEnvironment('USE_EMULATORS'),
+    emulatorHost: String.fromEnvironment(
+      'EMULATOR_HOST',
+      defaultValue: '10.0.2.2',
+    ),
+  );
 
   /// Conectar a Firebase Emulator Suite en lugar de producción.
   final bool useEmulators;

@@ -32,13 +32,11 @@ class AiSettings {
     bool? transcriptionEnabled,
     Set<String>? authorizedChatIds,
     bool? includeOthersMessages,
-  }) =>
-      AiSettings(
-        enabled: enabled ?? this.enabled,
-        learningEnabled: learningEnabled ?? this.learningEnabled,
-        transcriptionEnabled: transcriptionEnabled ?? this.transcriptionEnabled,
-        authorizedChatIds: authorizedChatIds ?? this.authorizedChatIds,
-        includeOthersMessages:
-            includeOthersMessages ?? this.includeOthersMessages,
-      );
+  }) => AiSettings(
+    enabled: enabled ?? this.enabled,
+    learningEnabled: learningEnabled ?? this.learningEnabled,
+    transcriptionEnabled: transcriptionEnabled ?? this.transcriptionEnabled,
+    authorizedChatIds: authorizedChatIds ?? this.authorizedChatIds,
+    includeOthersMessages: includeOthersMessages ?? this.includeOthersMessages,
+  );
 }

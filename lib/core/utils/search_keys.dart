@@ -18,8 +18,10 @@ abstract final class SearchKeys {
 
   /// Prefijos (desde 1 carácter) de cada palabra de [fields], para
   /// buscar usuarios con `array-contains`. Limitado a [maxPrefixLength].
-  static List<String> prefixes(Iterable<String> fields,
-      {int maxPrefixLength = 15}) {
+  static List<String> prefixes(
+    Iterable<String> fields, {
+    int maxPrefixLength = 15,
+  }) {
     final result = <String>{};
     for (final field in fields) {
       for (final word in normalize(field).split(_separators)) {

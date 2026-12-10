@@ -9,11 +9,16 @@ abstract interface class AuthRepository {
 
   String? get currentEmail;
 
-  Future<Result<void>> signIn({required String email, required String password});
+  Future<Result<void>> signIn({
+    required String email,
+    required String password,
+  });
 
   /// Crea la cuenta y devuelve el uid.
-  Future<Result<String>> register(
-      {required String email, required String password});
+  Future<Result<String>> register({
+    required String email,
+    required String password,
+  });
 
   Future<Result<void>> sendPasswordReset(String email);
 

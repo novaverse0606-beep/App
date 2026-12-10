@@ -4,33 +4,37 @@ import '../domain/message.dart';
 
 abstract final class ChatMapper {
   static Chat fromFirestore(String id, Map<String, Object?> data) => Chat(
-        id: id,
-        type: FirestoreRead.enumByName(
-            ChatType.values, data['type'], ChatType.direct),
-        members: FirestoreRead.stringList(data['members']),
-        admins: FirestoreRead.stringList(data['admins']),
-        title: FirestoreRead.stringOrNull(data['title']),
-        photoUrl: FirestoreRead.stringOrNull(data['photoUrl']),
-        description: FirestoreRead.stringOrNull(data['description']),
-        createdBy: FirestoreRead.stringOrNull(data['createdBy']),
-        createdAt: FirestoreRead.date(data['createdAt']),
-        lastMessage: _lastMessage(data['lastMessage']),
-        lastMessageAt: FirestoreRead.date(data['lastMessageAt']),
-        memberState: {
-          for (final e in FirestoreRead.map(data['memberState']).entries)
-            e.key: MemberState(
-              deliveredAt:
-                  FirestoreRead.date(FirestoreRead.map(e.value)['deliveredAt']),
-              readAt: FirestoreRead.date(FirestoreRead.map(e.value)['readAt']),
-            ),
-        },
-        typing: FirestoreRead.dateMap(data['typing']),
-        unreadCounts: {
-          for (final e in FirestoreRead.map(data['unread']).entries)
-            e.key: ?FirestoreRead.integer(e.value),
-        },
-        pinnedMessageIds: FirestoreRead.stringList(data['pinnedMessageIds']),
-      );
+    id: id,
+    type: FirestoreRead.enumByName(
+      ChatType.values,
+      data['type'],
+      ChatType.direct,
+    ),
+    members: FirestoreRead.stringList(data['members']),
+    admins: FirestoreRead.stringList(data['admins']),
+    title: FirestoreRead.stringOrNull(data['title']),
+    photoUrl: FirestoreRead.stringOrNull(data['photoUrl']),
+    description: FirestoreRead.stringOrNull(data['description']),
+    createdBy: FirestoreRead.stringOrNull(data['createdBy']),
+    createdAt: FirestoreRead.date(data['createdAt']),
+    lastMessage: _lastMessage(data['lastMessage']),
+    lastMessageAt: FirestoreRead.date(data['lastMessageAt']),
+    memberState: {
+      for (final e in FirestoreRead.map(data['memberState']).entries)
+        e.key: MemberState(
+          deliveredAt: FirestoreRead.date(
+            FirestoreRead.map(e.value)['deliveredAt'],
+          ),
+          readAt: FirestoreRead.date(FirestoreRead.map(e.value)['readAt']),
+        ),
+    },
+    typing: FirestoreRead.dateMap(data['typing']),
+    unreadCounts: {
+      for (final e in FirestoreRead.map(data['unread']).entries)
+        e.key: ?FirestoreRead.integer(e.value),
+    },
+    pinnedMessageIds: FirestoreRead.stringList(data['pinnedMessageIds']),
+  );
 
   static LastMessage? _lastMessage(Object? raw) {
     if (raw is! Map) return null;
@@ -39,7 +43,10 @@ abstract final class ChatMapper {
       id: FirestoreRead.string(m['id']),
       senderId: FirestoreRead.string(m['senderId']),
       type: FirestoreRead.enumByName(
-          MessageType.values, m['type'], MessageType.text),
+        MessageType.values,
+        m['type'],
+        MessageType.text,
+      ),
       preview: FirestoreRead.string(m['preview']),
       createdAt: FirestoreRead.date(m['createdAt']),
     );
@@ -55,10 +62,10 @@ abstract final class ChatMapper {
       );
 
   static Map<String, Object?> settingsToFirestore(ChatSettings s) => {
-        'muted': s.muted,
-        'mutedUntil': s.mutedUntil == null ? null : writeDate(s.mutedUntil),
-        'archived': s.archived,
-        'pinned': s.pinned,
-        'pinnedAt': s.pinned ? writeDate(s.pinnedAt) : null,
-      };
+    'muted': s.muted,
+    'mutedUntil': s.mutedUntil == null ? null : writeDate(s.mutedUntil),
+    'archived': s.archived,
+    'pinned': s.pinned,
+    'pinnedAt': s.pinned ? writeDate(s.pinnedAt) : null,
+  };
 }
