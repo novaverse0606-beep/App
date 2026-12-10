@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../application/chat_controller.dart';
+import '../../../voice/domain/waveform.dart';
 import 'message_bubble.dart' show fileIcon;
 
 /// Adjunto propio que se está subiendo, con su progreso real.
@@ -73,11 +74,19 @@ class UploadBubble extends StatelessWidget {
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Row(
                       children: [
-                        Icon(fileIcon(''), color: AppColors.greyLight),
+                        Icon(
+                          upload.kind == UploadKind.voice
+                              ? Icons.mic_rounded
+                              : fileIcon(''),
+                          color: AppColors.greyLight,
+                        ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
-                            upload.name,
+                            upload.duration == null
+                                ? upload.name
+                                : '${upload.name} · '
+                                      '${Waveform.formatDuration(upload.duration!)}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_functions/cloud_functions.dart' hide Result;
@@ -14,6 +15,9 @@ import 'package:zync/features/presence/application/presence_providers.dart';
 import 'package:zync/features/presence/domain/presence_repository.dart';
 import 'package:zync/features/presence/domain/user_presence.dart';
 import 'package:zync/features/profile/application/profile_providers.dart';
+import 'package:zync/features/voice/application/voice_providers.dart';
+import 'package:zync/features/voice/domain/audio_engine.dart';
+import 'package:zync/features/voice/domain/voice_recorder.dart';
 
 class MockFunctions extends Mock implements FirebaseFunctions {}
 
@@ -82,6 +86,101 @@ class FakePresenceRepository implements PresenceRepository {
       Stream.value(UserPresence.unknown);
 }
 
+// ignore_for_file: close_sinks (los fakes viven lo que dura cada prueba)
+
+/// Grabador simulado: crea un archivo real en el directorio temporal.
+class FakeVoiceRecorder implements VoiceRecorder {
+  final levelsController = StreamController<double>.broadcast();
+  final calls = <String>[];
+  String? path;
+
+  @override
+  Future<void> start() async {
+    calls.add('start');
+    path =
+        '${Directory.systemTemp.path}/fake_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+    File(path!).writeAsBytesSync(List.filled(64, 1));
+  }
+
+  @override
+  Stream<double> levels() => levelsController.stream;
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> resume() async => calls.add('resume');
+
+  @override
+  Future<String?> stop() async {
+    calls.add('stop');
+    return path;
+  }
+
+  @override
+  Future<void> cancel() async {
+    calls.add('cancel');
+    final p = path;
+    if (p != null && File(p).existsSync()) File(p).deleteSync();
+  }
+
+  @override
+  Future<void> dispose() async => calls.add('dispose');
+}
+
+class FakeMicPermission implements MicPermission {
+  MicAccess access = MicAccess.granted;
+  int settingsOpened = 0;
+
+  @override
+  Future<MicAccess> request() async => access;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
+
+class FakeAudioEngine implements AudioEngine {
+  final positionController = StreamController<Duration>.broadcast();
+  final stateController = StreamController<EngineState>.broadcast();
+  final calls = <String>[];
+  Duration duration = const Duration(seconds: 12);
+
+  @override
+  Future<Duration?> load(String url) async {
+    calls.add('load:$url');
+    return duration;
+  }
+
+  @override
+  Future<void> play() async => calls.add('play');
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> seek(Duration position) async =>
+      calls.add('seek:${position.inMilliseconds}');
+
+  @override
+  Future<void> setSpeed(double speed) async => calls.add('speed:$speed');
+
+  @override
+  Stream<Duration> get positions => positionController.stream;
+
+  @override
+  Stream<EngineState> get states => stateController.stream;
+
+  @override
+  Future<void> dispose() async => calls.add('dispose');
+}
+
+/// Reloj controlable.
+class FakeClock {
+  DateTime now = DateTime(2026, 12, 10, 12);
+
+  void advance(Duration d) => now = now.add(d);
+}
+
 /// Entorno de prueba con Firebase simulado.
 class TestBackend {
   TestBackend({MockFirebaseAuth? auth})
@@ -93,6 +192,10 @@ class TestBackend {
   final media = FakeMediaRepository();
   final presence = FakePresenceRepository();
   final functions = MockFunctions();
+  final recorders = <FakeVoiceRecorder>[];
+  final mic = FakeMicPermission();
+  final engine = FakeAudioEngine();
+  final clock = FakeClock();
 
   List<Override> get overrides => [
     firebaseAuthProvider.overrideWithValue(auth),
@@ -100,6 +203,14 @@ class TestBackend {
     cloudFunctionsProvider.overrideWithValue(functions),
     mediaRepositoryProvider.overrideWithValue(media),
     presenceRepositoryProvider.overrideWithValue(presence),
+    voiceRecorderFactoryProvider.overrideWithValue(() {
+      final r = FakeVoiceRecorder();
+      recorders.add(r);
+      return r;
+    }),
+    micPermissionProvider.overrideWithValue(mic),
+    audioEngineFactoryProvider.overrideWithValue(() => engine),
+    clockProvider.overrideWithValue(() => clock.now),
   ];
 
   /// Usuario con sesión y perfil completo.

@@ -166,8 +166,31 @@ Los chats directos se conservan para el otro participante.
 - **Búsqueda:** por palabras completas (`keywords`, sin tildes); con E2EE se
   desactivará en el servidor y pasará al dispositivo.
 - **Limitaciones conocidas:** tocar una cita o un resultado de búsqueda no
-  salta al mensaje original (requiere lista indexada); las notas de voz se
-  envían en la Etapa 5.
+  salta al mensaje original (requiere lista indexada).
+
+### 6.4 Notas de voz (Etapa 5)
+
+- **Módulo `features/voice`** separado de la mensajería: `VoiceRecorder`
+  (paquete `record`), `AudioEngine` (`just_audio`) y `MicPermission`
+  (`permission_handler`) son interfaces; las pruebas usan versiones simuladas.
+- **Formato:** AAC-LC mono 48 kbps en `.m4a` (~360 KB/min); límite de 15 min
+  (se corta y envía solo) y 10 MB en Storage (`audio/*`).
+- **Gestos:** mantener pulsado graba y soltar envía; deslizar a la izquierda
+  cancela; deslizar hacia arriba bloquea. Un toque empieza ya bloqueado
+  (accesible con lector de pantalla). En modo bloqueado: pausar/continuar,
+  descartar y enviar. Menos de 1 s se descarta.
+- **Onda:** niveles del micrófono cada 80 ms (dBFS → 0..1) reducidos a 50
+  barras (máximo por tramo) y guardados en `attachment.waveform`; el
+  reproductor la dibuja, marca lo escuchado y permite tocar/arrastrar para saltar.
+- **Reproducción:** una sola nota a la vez en toda la app; velocidad 1×/1,5×/2×
+  que se conserva entre notas; al grabar se pausa lo que suene.
+- **Envío:** reutiliza la cola de subidas del chat (burbuja con progreso),
+  continúa aunque se salga del chat y borra el archivo temporal al terminar.
+- **iOS:** al generar `ios/Podfile` (primer `flutter build ios`), añadir
+  `PERMISSION_MICROPHONE=1` a `GCC_PREPROCESSOR_DEFINITIONS`
+  (requisito de `permission_handler`). Android ya declara `RECORD_AUDIO`.
+- **Pendiente:** marca de "escuchado" por destinatario, reproducción
+  automática de la nota siguiente y transcripción (AI_CORE, Etapa 8).
 
 ## 7. Plan por etapas
 
@@ -176,7 +199,7 @@ Los chats directos se conservan para el otro participante.
 3. **Autenticación y perfiles** (+ reglas de usuarios/usernames, presencia,
    eliminación de cuenta en Cloud Functions). ✅
 4. **Mensajería en tiempo real** (+ reglas de chats/mensajes, Storage, Functions de no leídos). ✅
-5. Mensajes de voz.
+5. **Mensajes de voz** (grabar, onda, reproducir, velocidad). ✅
 6. Contactos, grupos, canales, historias.
 7. Notificaciones (FCM + Functions), presencia, dispositivos.
 8. AI_CORE (consentimiento, memoria, UI de recuerdos, proveedores).

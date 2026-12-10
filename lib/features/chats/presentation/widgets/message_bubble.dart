@@ -6,6 +6,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../domain/delivery_status.dart';
 import '../../domain/message.dart';
+import '../../../voice/presentation/voice_message_player.dart';
 import 'chat_identity.dart';
 import 'delivery_ticks.dart';
 
@@ -74,7 +75,11 @@ class MessageBubble extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onLongPress: onLongPress,
-          onTap: message.attachment != null && !message.deletedForAll
+          // Las notas de voz tienen su propio reproductor.
+          onTap:
+              message.attachment != null &&
+                  !message.deletedForAll &&
+                  message.type != MessageType.voice
               ? onOpenAttachment
               : null,
           child: _BubbleContent(
@@ -237,16 +242,8 @@ class _BubbleContent extends StatelessWidget {
         ),
       if (attachment != null && message.type == MessageType.file)
         _FileAttachment(attachment: attachment),
-      if (message.type == MessageType.voice)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            0,
-          ),
-          child: Text(message.preview, style: text.bodyLarge),
-        ),
+      if (attachment != null && message.type == MessageType.voice)
+        VoiceMessagePlayer(message: message),
     ];
 
     final hasText =

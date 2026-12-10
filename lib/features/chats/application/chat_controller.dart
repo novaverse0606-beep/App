@@ -14,8 +14,12 @@ import '../../auth/application/session.dart';
 import '../../profile/application/profile_providers.dart';
 import '../domain/chat.dart';
 import '../domain/message.dart';
+import '../../voice/data/record_voice_recorder.dart' show deleteQuietly;
+import '../../voice/domain/voice_recorder.dart';
 import 'attachment_picker.dart';
 import 'chat_providers.dart';
+
+enum UploadKind { image, file, voice }
 
 /// Adjunto que se está subiendo (se muestra como burbuja con progreso).
 class PendingUpload {
@@ -23,21 +27,28 @@ class PendingUpload {
     required this.id,
     required this.name,
     required this.localFile,
-    required this.isImage,
+    required this.kind,
+    this.duration,
     this.progress = 0,
   });
 
   final String id;
   final String name;
   final File localFile;
-  final bool isImage;
+  final UploadKind kind;
+
+  /// Notas de voz.
+  final Duration? duration;
   final double progress;
+
+  bool get isImage => kind == UploadKind.image;
 
   PendingUpload withProgress(double value) => PendingUpload(
     id: id,
     name: name,
     localFile: localFile,
-    isImage: isImage,
+    kind: kind,
+    duration: duration,
     progress: value,
   );
 }
@@ -184,59 +195,124 @@ class ChatController extends Notifier<ComposerState> {
     }
     final id = _uuid.v4();
     final ext = _extension(picked.name);
-    final storagePath = picked.isImage
-        ? StoragePaths.chatImage(chatId, '$id$ext')
-        : StoragePaths.chatFile(chatId, '$id$ext');
+    final text = caption?.trim();
+    return _uploadAndSend(
+      upload: PendingUpload(
+        id: id,
+        name: picked.name,
+        localFile: picked.file,
+        kind: picked.isImage ? UploadKind.image : UploadKind.file,
+      ),
+      storagePath: picked.isImage
+          ? StoragePaths.chatImage(chatId, '$id$ext')
+          : StoragePaths.chatFile(chatId, '$id$ext'),
+      mimeType: picked.mimeType,
+      type: picked.isImage ? MessageType.image : MessageType.file,
+      text: text == null || text.isEmpty ? null : text,
+      describe: (url, path, size) async {
+        final dims = picked.isImage ? await _imageSize(picked.file) : null;
+        return MessageAttachment(
+          url: url,
+          storagePath: path,
+          mimeType: picked.mimeType,
+          sizeBytes: size,
+          name: picked.name,
+          width: dims?.$1,
+          height: dims?.$2,
+        );
+      },
+    );
+  }
+
+  /// Sube y envía una nota de voz; luego borra el archivo temporal.
+  Future<Result<void>> sendVoice(RecordedVoice voice) async {
+    final size = await voice.file.length();
+    if (size > AppLimits.voiceMaxBytes) {
+      await deleteQuietly(voice.file);
+      return Result.err(
+        ValidationFailure(
+          'La nota de voz supera el máximo de '
+          '${formatBytes(AppLimits.voiceMaxBytes)}.',
+        ),
+      );
+    }
+    final id = _uuid.v4();
+    try {
+      return await _uploadAndSend(
+        upload: PendingUpload(
+          id: id,
+          name: 'Nota de voz',
+          localFile: voice.file,
+          kind: UploadKind.voice,
+          duration: voice.duration,
+        ),
+        storagePath: StoragePaths.chatVoice(chatId, '$id.m4a'),
+        mimeType: voice.mimeType,
+        type: MessageType.voice,
+        describe: (url, path, bytes) async => MessageAttachment(
+          url: url,
+          storagePath: path,
+          mimeType: voice.mimeType,
+          sizeBytes: bytes,
+          durationMs: voice.duration.inMilliseconds,
+          waveform: voice.waveform,
+        ),
+      );
+    } finally {
+      await deleteQuietly(voice.file);
+    }
+  }
+
+  /// Muestra la subida en curso, sube a Storage y envía el mensaje.
+  /// El envío continúa aunque el usuario salga del chat.
+  Future<Result<void>> _uploadAndSend({
+    required PendingUpload upload,
+    required String storagePath,
+    required String mimeType,
+    required MessageType type,
+    required Future<MessageAttachment> Function(
+      String url,
+      String storagePath,
+      int sizeBytes,
+    )
+    describe,
+    String? text,
+  }) async {
+    // Se leen antes de esperar: el controlador puede liberarse durante la
+    // subida (al salir del chat) y el mensaje debe enviarse igual.
+    final media = ref.read(mediaRepositoryProvider);
+    final messages = ref.read(messageRepositoryProvider);
+    final uid = _uid;
     final reply = _replyRef();
     state = state.copyWith(
       clearReply: true,
-      uploads: [
-        ...state.uploads,
-        PendingUpload(
-          id: id,
-          name: picked.name,
-          localFile: picked.file,
-          isImage: picked.isImage,
-        ),
-      ],
+      uploads: [...state.uploads, upload],
     );
-
     try {
-      final size = picked.isImage ? await _imageSize(picked.file) : null;
-      final uploaded = await ref
-          .read(mediaRepositoryProvider)
-          .upload(
-            file: picked.file,
-            storagePath: storagePath,
-            mimeType: picked.mimeType,
-            onProgress: (p) => _setProgress(id, p),
-          );
+      final uploaded = await media.upload(
+        file: upload.localFile,
+        storagePath: storagePath,
+        mimeType: mimeType,
+        onProgress: (p) => _setProgress(upload.id, p),
+      );
       final file = switch (uploaded) {
         Ok(:final value) => value,
         Err(:final failure) => throw failure,
       };
-      if (!ref.mounted) return const Result.ok(null);
-      final text = caption?.trim();
-      final sent = await ref
-          .read(messageRepositoryProvider)
-          .send(
-            _uid,
-            OutgoingMessage(
-              chatId: chatId,
-              type: picked.isImage ? MessageType.image : MessageType.file,
-              text: text == null || text.isEmpty ? null : text,
-              replyTo: reply,
-              attachment: MessageAttachment(
-                url: file.url,
-                storagePath: file.storagePath,
-                mimeType: picked.mimeType,
-                sizeBytes: file.sizeBytes,
-                name: picked.name,
-                width: size?.$1,
-                height: size?.$2,
-              ),
-            ),
-          );
+      final sent = await messages.send(
+        uid,
+        OutgoingMessage(
+          chatId: chatId,
+          type: type,
+          text: text,
+          replyTo: reply,
+          attachment: await describe(
+            file.url,
+            file.storagePath,
+            file.sizeBytes,
+          ),
+        ),
+      );
       return sent.map((_) {});
     } on AppFailure catch (f) {
       return Result.err(f);
@@ -245,7 +321,7 @@ class ChatController extends Notifier<ComposerState> {
         state = state.copyWith(
           uploads: [
             for (final u in state.uploads)
-              if (u.id != id) u,
+              if (u.id != upload.id) u,
           ],
         );
       }

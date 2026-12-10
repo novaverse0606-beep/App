@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Notas de voz (se pide al grabar la primera). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
         android:label="Zync"
         android:name="${applicationName}"

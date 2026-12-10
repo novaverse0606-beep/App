@@ -13,6 +13,9 @@ import '../../application/chat_controller.dart';
 import '../../domain/message.dart';
 import '../attachment_preview_screen.dart';
 import 'message_bubble.dart';
+import '../../../voice/application/voice_recording.dart';
+import '../../../voice/presentation/record_button.dart';
+import '../../../voice/presentation/recording_strip.dart';
 
 enum _AttachKind { gallery, camera, document }
 
@@ -49,6 +52,21 @@ class _ComposerState extends ConsumerState<Composer> {
       // Se devuelve el texto para no perderlo.
       if (_text.text.isEmpty) _text.text = value;
       context.showFailure(failure);
+    }
+  }
+
+  Future<void> _sendRecording() async {
+    final result = await ref
+        .read(voiceRecordingProvider(widget.chatId).notifier)
+        .finish();
+    if (!mounted) return;
+    switch (result) {
+      case TooShort():
+        context.showSnack('La nota de voz es demasiado corta.');
+      case Sent(result: Err(:final failure)):
+        context.showFailure(failure);
+      case Sent():
+        break;
     }
   }
 
@@ -139,6 +157,7 @@ class _ComposerState extends ConsumerState<Composer> {
 
     final editing = state.editing;
     final reply = state.replyTo;
+    final recording = ref.watch(voiceRecordingProvider(widget.chatId));
     return Material(
       color: AppColors.blackSecondary,
       child: SafeArea(
@@ -163,59 +182,84 @@ class _ComposerState extends ConsumerState<Composer> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (editing == null)
-                    IconButton(
-                      tooltip: 'Adjuntar',
-                      icon: const Icon(Icons.add_circle_outline_rounded),
-                      color: AppColors.greyLight,
-                      onPressed: _attach,
-                    )
-                  else
-                    const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: TextField(
-                      controller: _text,
-                      focusNode: _focus,
-                      minLines: 1,
-                      maxLines: 6,
-                      maxLength: AppLimits.messageMaxLength,
-                      textCapitalization: TextCapitalization.sentences,
-                      keyboardType: TextInputType.multiline,
-                      onChanged: _controller.onTextChanged,
-                      decoration: const InputDecoration(
-                        hintText: 'Mensaje',
-                        counterText: '',
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.md,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: AppRadius.xlAll,
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: AppRadius.xlAll,
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: AppRadius.xlAll,
-                          borderSide: BorderSide(
-                            color: AppColors.greyMid,
-                            width: 1,
+                    child: recording.active
+                        ? RecordingStrip(chatId: widget.chatId)
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (editing == null)
+                                IconButton(
+                                  tooltip: 'Adjuntar',
+                                  icon: const Icon(
+                                    Icons.add_circle_outline_rounded,
+                                  ),
+                                  color: AppColors.greyLight,
+                                  onPressed: _attach,
+                                )
+                              else
+                                const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: TextField(
+                                  controller: _text,
+                                  focusNode: _focus,
+                                  minLines: 1,
+                                  maxLines: 6,
+                                  maxLength: AppLimits.messageMaxLength,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  keyboardType: TextInputType.multiline,
+                                  onChanged: _controller.onTextChanged,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Mensaje',
+                                    counterText: '',
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.lg,
+                                      vertical: AppSpacing.md,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: AppRadius.xlAll,
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: AppRadius.xlAll,
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: AppRadius.xlAll,
+                                      borderSide: BorderSide(
+                                        color: AppColors.greyMid,
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   ValueListenableBuilder(
                     valueListenable: _text,
-                    builder: (context, value, _) => _SendButton(
-                      enabled: value.text.trim().isNotEmpty,
-                      editing: editing != null,
-                      onPressed: _send,
-                    ),
+                    builder: (context, value, _) {
+                      if (recording.active && recording.locked) {
+                        return _SendButton(
+                          enabled: true,
+                          editing: false,
+                          onPressed: _sendRecording,
+                        );
+                      }
+                      final hasText = value.text.trim().isNotEmpty;
+                      if (hasText || editing != null) {
+                        return _SendButton(
+                          enabled: hasText,
+                          editing: editing != null,
+                          onPressed: _send,
+                        );
+                      }
+                      return RecordButton(chatId: widget.chatId);
+                    },
                   ),
                 ],
               ),

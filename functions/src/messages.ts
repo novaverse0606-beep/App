@@ -10,7 +10,7 @@ interface MessageData {
   text?: string | null;
   enc?: string;
   deletedForAll?: boolean;
-  attachment?: { storagePath?: string; name?: string } | null;
+  attachment?: { storagePath?: string; name?: string; durationMs?: number } | null;
 }
 
 /** Misma vista previa que el cliente (`messagePreview` en Dart). */
@@ -23,7 +23,12 @@ export function previewOf(m: MessageData): string {
   switch (m.type) {
     case 'image': return short ? `📷 ${short}` : '📷 Foto';
     case 'file': return `📎 ${m.attachment?.name ?? 'Archivo'}`;
-    case 'voice': return '🎤 Mensaje de voz';
+    case 'voice': {
+      const ms = m.attachment?.durationMs;
+      if (!ms) return '🎤 Mensaje de voz';
+      const total = Math.floor(ms / 1000);
+      return `🎤 Mensaje de voz (${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')})`;
+    }
     default: return short;
   }
 }

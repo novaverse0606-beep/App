@@ -141,11 +141,21 @@ class Message {
   /// Texto corto para listas, respuestas y notificaciones.
   String get preview => deletedForAll
       ? 'Mensaje eliminado'
-      : messagePreview(type, text, fileName: attachment?.name);
+      : messagePreview(
+          type,
+          text,
+          fileName: attachment?.name,
+          duration: attachment?.duration,
+        );
 }
 
 /// Vista previa de un mensaje por tipo (lista de chats, respuestas, avisos).
-String messagePreview(MessageType type, String? text, {String? fileName}) {
+String messagePreview(
+  MessageType type,
+  String? text, {
+  String? fileName,
+  Duration? duration,
+}) {
   String truncate(String value, [int max = 80]) {
     final oneLine = value.replaceAll(RegExp(r'\s+'), ' ').trim();
     return oneLine.length <= max
@@ -158,7 +168,11 @@ String messagePreview(MessageType type, String? text, {String? fileName}) {
     MessageType.text || MessageType.system => truncate(text ?? ''),
     MessageType.image => hasText ? '📷 ${truncate(text)}' : '📷 Foto',
     MessageType.file => '📎 ${fileName ?? 'Archivo'}',
-    MessageType.voice => '🎤 Mensaje de voz',
+    MessageType.voice =>
+      duration == null || duration == Duration.zero
+          ? '🎤 Mensaje de voz'
+          : '🎤 Mensaje de voz (${duration.inMinutes}:'
+                '${(duration.inSeconds % 60).toString().padLeft(2, '0')})',
   };
 }
 
@@ -180,5 +194,10 @@ class OutgoingMessage {
   final ReplyReference? replyTo;
   final ForwardReference? forwardedFrom;
 
-  String get preview => messagePreview(type, text, fileName: attachment?.name);
+  String get preview => messagePreview(
+    type,
+    text,
+    fileName: attachment?.name,
+    duration: attachment?.duration,
+  );
 }
