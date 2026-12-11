@@ -91,7 +91,6 @@ class FirestoreGroupRepository implements GroupRepository {
       'lastMessage': null,
       'lastMessageAt': writeDate(null),
       'memberState': <String, Object?>{},
-      'typing': <String, Object?>{},
       'unread': <String, Object?>{},
       'pinnedMessageIds': <String>[],
     });

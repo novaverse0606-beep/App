@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_constants.dart';
+import '../../../core/diagnostics/crash_reporter.dart';
 import '../../../core/errors/result.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -139,6 +140,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
             },
+            _CrashReportsTile(),
             const SectionHeader('Notificaciones'),
             ..._notificationTiles(context, ref),
             const SectionHeader('Inteligencia artificial'),
@@ -274,5 +276,24 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ],
     };
+  }
+}
+
+/// Informes de fallos (Crashlytics), activados por defecto.
+class _CrashReportsTile extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(crashReportsProvider).value;
+    return SwitchListTile(
+      secondary: const Icon(Icons.bug_report_outlined),
+      title: const Text('Enviar informes de fallos'),
+      subtitle: const Text(
+        'Dispositivo, versión y dónde falló la app. Nunca tus mensajes.',
+      ),
+      value: enabled ?? true,
+      onChanged: enabled == null
+          ? null
+          : (v) => ref.read(crashReportsProvider.notifier).set(v),
+    );
   }
 }

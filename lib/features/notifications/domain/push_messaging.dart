@@ -54,6 +54,19 @@ abstract interface class PushMessaging {
 
   /// Notificación que abrió la app desde cerrada.
   Future<PushMessage?> initialMessage();
+
+  /// Suscribe esta instalación a un tema (canales públicos).
+  Future<void> subscribe(String topic);
+
+  Future<void> unsubscribe(String topic);
+}
+
+/// Temas a los que está suscrito este dispositivo (persisten entre sesiones
+/// para poder darse de baja aunque la app se haya cerrado).
+abstract interface class TopicStore {
+  Future<Set<String>> load();
+
+  Future<void> save(Set<String> topics);
 }
 
 /// Notificaciones locales (para mensajes en primer plano).

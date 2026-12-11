@@ -100,7 +100,6 @@ class FirestoreMessageRepository implements MessageRepository {
             // Quien envía ya "leyó" la conversación hasta aquí.
             'memberState.$senderUid.readAt': FieldValue.serverTimestamp(),
             'memberState.$senderUid.deliveredAt': FieldValue.serverTimestamp(),
-            'typing.$senderUid': FieldValue.delete(),
           });
         await batch.commit();
         return ref.id;

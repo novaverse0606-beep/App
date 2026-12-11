@@ -15,6 +15,8 @@ import 'package:zync/features/auth/application/session.dart';
 import 'package:zync/features/media/domain/media_repository.dart';
 import 'package:zync/features/notifications/application/notification_providers.dart';
 import 'package:zync/features/notifications/domain/push_messaging.dart';
+import 'package:zync/features/chats/application/chat_providers.dart';
+import 'package:zync/features/chats/domain/typing_repository.dart';
 import 'package:zync/features/presence/application/presence_providers.dart';
 import 'package:zync/features/presence/domain/presence_repository.dart';
 import 'package:zync/features/presence/domain/user_presence.dart';
@@ -73,6 +75,39 @@ class FakeMediaRepository implements MediaRepository {
   Future<Result<void>> delete(String storagePath) async {
     deletes.add(storagePath);
     return const Result.ok(null);
+  }
+}
+
+/// "Escribiendo…" en memoria; [writes] registra cada llamada.
+class FakeTypingRepository implements TypingRepository {
+  final writes = <String>[];
+  final _state = <String, Map<String, DateTime>>{};
+  final _changes = StreamController<String>.broadcast();
+  DateTime Function() now = DateTime.now;
+
+  Map<String, DateTime> of(String chatId) => Map.of(_state[chatId] ?? {});
+
+  /// Simula que otro miembro escribe.
+  void set(String chatId, String uid, {required bool typing}) {
+    final chat = _state.putIfAbsent(chatId, () => {});
+    typing ? chat[uid] = now() : chat.remove(uid);
+    _changes.add(chatId);
+  }
+
+  @override
+  Stream<Map<String, DateTime>> watch(String chatId) async* {
+    yield of(chatId);
+    yield* _changes.stream.where((c) => c == chatId).map((_) => of(chatId));
+  }
+
+  @override
+  Future<void> setTyping(
+    String chatId,
+    String uid, {
+    required bool typing,
+  }) async {
+    writes.add('$chatId:$uid:$typing');
+    set(chatId, uid, typing: typing);
   }
 }
 
@@ -203,6 +238,20 @@ class FakePushMessaging implements PushMessaging {
   @override
   Future<void> unregister() async => calls.add('unregister');
 
+  final topics = <String>{};
+
+  @override
+  Future<void> subscribe(String topic) async {
+    calls.add('subscribe:$topic');
+    topics.add(topic);
+  }
+
+  @override
+  Future<void> unsubscribe(String topic) async {
+    calls.add('unsubscribe:$topic');
+    topics.remove(topic);
+  }
+
   @override
   Stream<String> get onRegistered => registered.stream;
 
@@ -229,6 +278,16 @@ class FakeLocalNotifier implements LocalNotifier {
 
   @override
   Future<PushMessage?> launchMessage() async => null;
+}
+
+class FakeTopicStore implements TopicStore {
+  Set<String> saved = {};
+
+  @override
+  Future<Set<String>> load() async => {...saved};
+
+  @override
+  Future<void> save(Set<String> topics) async => saved = {...topics};
 }
 
 class FakeDeviceIdentity implements DeviceIdentity {
@@ -291,6 +350,7 @@ class TestBackend {
   final FakeFirebaseFirestore db;
   final media = FakeMediaRepository();
   final presence = FakePresenceRepository();
+  final typing = FakeTypingRepository();
   final functions = MockFunctions();
   final recorders = <FakeVoiceRecorder>[];
   final mic = FakeMicPermission();
@@ -299,6 +359,10 @@ class TestBackend {
   final push = FakePushMessaging();
   final notifier = FakeLocalNotifier();
   final ai = FakeAiGateway();
+  final topicStore = FakeTopicStore();
+
+  /// Sustituciones adicionales de una prueba concreta.
+  final extraOverrides = <Override>[];
 
   List<Override> get overrides => [
     firebaseAuthProvider.overrideWithValue(auth),
@@ -306,6 +370,7 @@ class TestBackend {
     cloudFunctionsProvider.overrideWithValue(functions),
     mediaRepositoryProvider.overrideWithValue(media),
     presenceRepositoryProvider.overrideWithValue(presence),
+    typingRepositoryProvider.overrideWithValue(typing),
     voiceRecorderFactoryProvider.overrideWithValue(() {
       final r = FakeVoiceRecorder();
       recorders.add(r);
@@ -317,6 +382,8 @@ class TestBackend {
     pushMessagingProvider.overrideWithValue(push),
     localNotifierProvider.overrideWithValue(notifier),
     deviceIdentityProvider.overrideWithValue(FakeDeviceIdentity()),
+    topicStoreProvider.overrideWithValue(topicStore),
+    ...extraOverrides,
     aiGatewayProvider.overrideWithValue(ai),
   ];
 

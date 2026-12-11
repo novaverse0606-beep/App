@@ -28,7 +28,8 @@ Nota de Flutter 3.50: Material se distribuye en el paquete `material_ui`
 | Tiempo real | Cloud Firestore (snapshots) | Mensajes, chats, historias. |
 | Presencia | **Realtime Database** con `onDisconnect` + Cloud Function que refleja en Firestore | Firestore no detecta desconexiones; RTDB sí. La función respeta la privacidad de "última conexión". |
 | Estado de mensajes | Enviado / entregado / leído calculado con marcas por miembro en el chat (`memberState.{uid}.deliveredAt/readAt`) | 1 escritura por chat en lugar de 1 por mensaje y miembro → escala a grupos. "Pendiente" = escritura local aún no confirmada. |
-| Escritura | Campo `typing.{uid}` con marca de tiempo (expira a los 6 s) | Sin documentos extra; se limpia solo. |
+| Escritura | **Realtime Database** `typing/{chatId}/{uid}` con `onDisconnect` (expira a los 6 s) | No reescribe el chat de Firestore en cada pulsación (ni despierta a sus oyentes ni dispara Functions). Etapa 9. |
+| Errores en producción | **Crashlytics**, desactivable por el usuario | Recogida automática apagada hasta leer la preferencia; sin identificar al usuario. |
 | Ajustes por chat | `users/{uid}/chatSettings/{chatId}` (silenciar, archivar, fijar) | Son privados de cada usuario, no del chat. |
 | Favoritos | `users/{uid}/starred/{messageId}` | Privados del usuario. |
 | Búsqueda | Chats/usuarios por prefijo; mensajes con `keywords[]` + `array-contains` | Firestore no tiene búsqueda de texto completo. Al llegar E2EE se migra a índice local en el dispositivo (documentado). |
@@ -148,7 +149,7 @@ Decisiones:
   de tipos y tamaños, campos inmutables (autor, fecha), usernames únicos.
 - Operaciones privilegiadas (borrar cuenta, revocar sesiones, push) solo en Functions.
 - Reglas probadas contra el emulador oficial: `cd test_rules && npm test`.
-- Detalle en `docs/SECURITY.md` (Etapa 9).
+- Detalle, riesgos conocidos y recomendaciones: `docs/SECURITY.md`.
 
 ### 6.1 Presencia y privacidad (Etapa 3)
 
@@ -172,7 +173,7 @@ Los chats directos se conservan para el otro participante.
 ### 6.3 Mensajería (Etapa 4)
 
 - **Envío atómico:** el mensaje y el resumen del chat (`lastMessage`,
-  `lastMessageAt`, marca propia de lectura y borrado de "escribiendo") se
+  `lastMessageAt` y marca propia de lectura) se
   escriben en un único *batch*; las reglas validan ambos con la misma hora.
 - **Sin conexión:** Firestore guarda el mensaje en caché y lo muestra al
   instante con un reloj (pendiente); se envía solo al recuperar la red.
@@ -187,6 +188,9 @@ Los chats directos se conservan para el otro participante.
   (también cuando elimina un administrador que no subió el archivo).
 - **"Escribiendo…":** se escribe como máximo cada 4 s y caduca a los 6 s,
   medido con el reloj local desde que se recibe (inmune a relojes desajustados).
+  Desde la Etapa 9 vive en Realtime Database (`typing/{chatId}/{uid}`); se
+  borra al enviar, al vaciar el texto, al salir del chat o al perder la
+  conexión (`onDisconnect`). No se usa en canales (miles de oyentes).
 - **Paginación:** se escuchan los últimos N mensajes y N crece de 40 en 40 al
   subir; lo ya descargado sale de la caché y los antiguos siguen en vivo.
 - **Reenviar adjuntos:** se copian a la carpeta del chat destino porque las
@@ -238,14 +242,13 @@ Los chats directos se conservan para el otro participante.
   añadirse a sí mismo. En los privados solo los administradores añaden.
   Solo los administradores publican; los suscriptores no ven la lista completa.
 - **Avisos de sistema** ("Ana añadió a Beto"): los crea la Function
-  `onChatUpdated` comparando el documento antes/después; el cliente firma
+  `onChatWritten` comparando el documento antes/después; el cliente firma
   cada cambio con `updatedBy` (las reglas exigen que sea el propio uid). Los
   clientes no pueden escribir mensajes `system`. Se muestran en segunda
   persona cuando corresponde ("Te añadió", "Saliste") y no suman no leídos.
   En canales no se registran altas, bajas ni administradores (ruido).
-  *Coste:* el disparador se ejecuta en cada actualización del chat (incluido
-  "escribiendo…") y sale enseguida; pendiente mover "escribiendo" a RTDB
-  (Etapa 9) para reducir invocaciones.
+  *Coste:* un solo disparador (`onChatWritten`) por escritura del chat, que
+  también refleja los miembros en RTDB; sale enseguida si no hay cambios.
 - **Historias** (`stories/{id}`): texto (fondos de la paleta) o foto con pie;
   24 h. `viewerIds` = contactos del autor al publicar (consultas
   `array-contains` seguras). Audiencia "Todos": además visibles desde el
@@ -309,9 +312,17 @@ Los chats directos se conservan para el otro participante.
 - **Ajustes → Notificaciones:** Mensajes, Grupos y canales, Actividad,
   Mostrar vista previa (las reglas validan las 4 claves booleanas). Si el
   sistema denegó el permiso se avisa en esa sección.
-- *Coste:* en canales grandes cada mensaje lee preferencias, silencio y
-  dispositivos de cada suscriptor (en lotes de 100). Si crece, pasar a temas
-  de FCM por canal (Etapa 9).
+- **Canales públicos por temas de FCM** (Etapa 9): cada publicación son dos
+  envíos (`ch_{id}_p` con vista previa y `ch_{id}_n` sin ella) en lugar de
+  leer ajustes y dispositivos de miles de suscriptores. Cada dispositivo se
+  suscribe a uno solo según sus ajustes, a ninguno si silenció el canal o
+  desactivó «Grupos y canales», y se da de baja de todos al cerrar sesión
+  (`ChannelTopicSync`). Solo canales públicos: suscribirse a un tema no exige
+  permisos, así que nunca se usa para contenido privado. Grupos, chats
+  directos y canales privados siguen dispositivo a dispositivo.
+  *Limitación:* un silencio temporal que caduca con la app cerrada vuelve a
+  sonar al abrirla; quien publica puede recibir su propio aviso en otro
+  dispositivo suyo.
 
 ## 7. Plan por etapas
 
@@ -324,4 +335,6 @@ Los chats directos se conservan para el otro participante.
 6. **Contactos, grupos, canales, historias** (+ avisos de sistema y limpieza de historias en Functions). ✅
 7. **Notificaciones** (FCM + Functions), dispositivos, pestaña Actividad. ✅
 8. **AI_CORE** (consentimiento, memoria con RAG, asistente, recuerdos, transcripción). ✅
-9. Pruebas (incluidas reglas con emulador), corrección, optimización.
+9. **Pruebas, optimización y seguridad** ("escribiendo" en RTDB, temas FCM
+   para canales, no leídos en lotes, disparador único de chats, Crashlytics,
+   `docs/SECURITY.md`). ✅

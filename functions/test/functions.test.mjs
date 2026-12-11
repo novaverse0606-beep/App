@@ -446,3 +446,82 @@ describe('AI_CORE', () => {
     assert.equal(learnableText({ senderId: 'a', type: 'voice', transcript: { status: 'done', text: 'audio' } }, 'a', s), 'audio');
   });
 });
+
+describe('Etapa 9: escala', () => {
+  const sfx = Date.now();
+  const ana = `sa${sfx}`;
+  const beto = `sb${sfx}`;
+  const carla = `sc${sfx}`;
+  // Las Functions del emulador escriben en la base de datos por defecto del
+  // proyecto demo (`ns=demo-zync`): se consulta por REST como administrador.
+  const fnUrl = (path) => `http://127.0.0.1:9000/${path}.json?ns=${PROJECT}`;
+  const owner = { authorization: 'Bearer owner' };
+  const fnGet = async (path) => (await fetch(fnUrl(path), { headers: owner })).json();
+  const fnSet = (path, value) => fetch(fnUrl(path), { method: 'PUT', headers: owner, body: JSON.stringify(value) });
+  const members = async (chat) => (await fnGet(`chatMembers/${chat}`)) ?? {};
+
+  before(async () => {
+    for (const [uid, name] of [[ana, 'Ana'], [beto, 'Beto'], [carla, 'Carla']]) {
+      await db.doc(`users/${uid}`).set({ username: uid, displayName: name });
+      await db.doc(`users/${uid}/devices/d1`).set({ platform: 'android', fid: `fid-${uid}` });
+    }
+  });
+
+  it('refleja los miembros en Realtime Database y limpia "escribiendo" de quien sale', async () => {
+    const chat = `sg${sfx}`;
+    const ref = db.doc(`chats/${chat}`);
+    await ref.set({ type: 'group', title: 'G', members: [ana, beto], admins: [ana], createdBy: ana, updatedBy: ana });
+    await eventually(async () => assert.deepEqual(await members(chat), { [ana]: true, [beto]: true }));
+
+    await fnSet(`typing/${chat}/${beto}`, Date.now());
+    await ref.update({ members: [ana, carla], updatedBy: ana });
+    await eventually(async () => {
+      assert.deepEqual(await members(chat), { [ana]: true, [carla]: true });
+      assert.equal(await fnGet(`typing/${chat}/${beto}`), null);
+    });
+
+    await fnSet(`typing/${chat}/${ana}`, Date.now());
+    await db.recursiveDelete(ref);
+    await eventually(async () => {
+      assert.equal(await fnGet(`chatMembers/${chat}`), null);
+      assert.equal(await fnGet(`typing/${chat}`), null);
+    });
+  });
+
+  it('canal público: push por temas, no por dispositivo; canal privado: por dispositivo', async () => {
+    const pub = `sp${sfx}`;
+    const priv = `sq${sfx}`;
+    for (const [id, isPublic] of [[pub, true], [priv, false]]) {
+      await db.doc(`chats/${id}`).set({ type: 'channel', title: 'Noticias', isPublic, members: [ana, beto, carla],
+        admins: [ana], createdBy: ana, updatedBy: ana });
+      await db.doc(`chats/${id}/messages/p1`).set({ senderId: ana, type: 'text', text: 'Hoy hay novedades', enc: 'none' });
+    }
+    const pushes = async (chat) =>
+      (await db.collection('_emulatorPush').get()).docs.map((d) => d.data()).filter((p) => p.data?.chatId === chat);
+    await eventually(async () => {
+      const p = await pushes(pub);
+      assert.deepEqual(p.map((x) => x.topic).sort(), [`ch_${pub}_n`, `ch_${pub}_p`]);
+      assert.equal(p.find((x) => x.topic.endsWith('_p')).body, 'Hoy hay novedades');
+      assert.equal(p.find((x) => x.topic.endsWith('_n')).body, 'Nuevo mensaje');
+      assert.ok(p.every((x) => x.uid === undefined), 'sin envíos por dispositivo');
+      assert.equal((await db.doc(`chats/${pub}`).get()).get(`unread.${beto}`), 1);
+    });
+    await eventually(async () => {
+      const p = await pushes(priv);
+      assert.deepEqual(p.map((x) => x.uid).sort(), [beto, carla].sort());
+      assert.ok(p.every((x) => x.topic === undefined));
+    });
+  });
+
+  it('no leídos en lotes para canales grandes (función pura)', async () => {
+    const { unreadChunks, unreadChunkSize } = await import('../lib/messages.js');
+    const many = Array.from({ length: 1001 }, (_, i) => `u${i}`);
+    const chunks = unreadChunks(many, 'u0');
+    assert.deepEqual(chunks.map((c) => Object.keys(c).length), [unreadChunkSize, unreadChunkSize, 200]);
+    assert.ok(!('unread.u0' in chunks[0]));
+    const { memberUpdates } = await import('../lib/chat_members.js');
+    assert.deepEqual(memberUpdates('c', ['a', 'b'], ['b', 'c']), {
+      'chatMembers/c/c': true, 'chatMembers/c/a': null, 'typing/c/a': null,
+    });
+  });
+});

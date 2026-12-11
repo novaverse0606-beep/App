@@ -91,14 +91,32 @@ gcloud services enable aiplatform.googleapis.com speech.googleapis.com --project
    deterministas. Si el emulador avisa de que no encuentra el secreto, crea
    `functions/.secret.local` con `ANTHROPIC_API_KEY=dummy` (está en `.gitignore`).
 
-## 7. Huella SHA (Android)
+## 7. Crashlytics (informes de fallos)
+1. En la consola: Crashlytics → *Habilitar*.
+2. Vuelve a ejecutar `flutterfire configure` (añade los plugins de Gradle de
+   Google Services y Crashlytics necesarios para símbolos nativos).
+3. Solo envía informes en compilaciones `--release` contra Firebase real; en
+   depuración o con emuladores se escriben en la consola.
+4. La recogida automática está apagada en `AndroidManifest.xml` e
+   `Info.plist`; la app la activa al arrancar si el usuario no la desactivó
+   (Ajustes → Privacidad → «Enviar informes de fallos»).
+5. Probar: provoca un error en una compilación de producción, reinicia la
+   app y espera unos minutos a que aparezca en la consola.
+
+**Al desplegar esta versión:** `firebase deploy` pedirá borrar las Functions
+antiguas `onChatCreated`, `onChatUpdated` (ahora `onChatWritten`): acepta.
+Los chats creados antes no tienen copia de miembros en RTDB hasta su próximo
+cambio de miembros, así que en ellos no se verá «escribiendo…» hasta entonces
+(en un proyecto nuevo no aplica).
+
+## 8. Huella SHA (Android)
 Para restablecer contraseña con enlaces y para producción, registra las huellas:
 ```bash
 cd android && ./gradlew signingReport
 ```
 Copia SHA-1 y SHA-256 en Configuración del proyecto → Tu app Android.
 
-## 8. Desarrollo local con emuladores (opcional)
+## 9. Desarrollo local con emuladores (opcional)
 ```bash
 firebase emulators:start
 ```
@@ -110,3 +128,9 @@ En emulador Android el host es `10.0.2.2` (por defecto). En un teléfono físico
 
 Con emuladores, las Functions no envían push reales: cada envío se guarda en
 la colección `_emulatorPush` (visible en la interfaz del emulador de Firestore).
+
+Si con emuladores no aparece «escribiendo…», abre la pestaña Realtime Database
+de la interfaz del emulador y comprueba que `chatMembers` y `typing` están en la
+misma base de datos (*namespace*) que usa la app: con un proyecto `demo-*` las
+Functions escriben en la base por defecto del proyecto. En producción ambas usan
+la base de datos por defecto. (No se pudo comprobar en un teléfono desde aquí.)

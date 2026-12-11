@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { getMessaging, type FidMessage } from 'firebase-admin/messaging';
+import { getMessaging, type FidMessage, type TopicMessage } from 'firebase-admin/messaging';
 import { logger } from 'firebase-functions/v2';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 
@@ -129,6 +129,53 @@ export async function sendPush(uids: string[], push: Push): Promise<number> {
     }
   }
   return sent;
+}
+
+/**
+ * Temas de FCM de un canal público. Cada dispositivo se suscribe a uno solo
+ * según su ajuste de vista previa (ver `ChannelTopicSync` en Dart), y a
+ * ninguno si desactivó los avisos de grupos o silenció el canal.
+ */
+export function channelTopics(chatId: string) {
+  return { preview: `ch_${chatId}_p`, private: `ch_${chatId}_n` };
+}
+
+/**
+ * Push de un canal público por temas: dos envíos por publicación en vez de
+ * leer los ajustes y dispositivos de miles de suscriptores. Solo para
+ * canales públicos: suscribirse a un tema no exige permisos, así que nunca
+ * se usa para contenido privado.
+ */
+export async function sendChannelPush(chatId: string, push: Push): Promise<void> {
+  const topics = channelTopics(chatId);
+  const variants = [
+    { topic: topics.preview, body: push.body || push.privateBody },
+    { topic: topics.private, body: push.privateBody },
+  ];
+  if (inEmulator()) {
+    const writer = db().batch();
+    for (const v of variants) {
+      writer.set(db().collection('_emulatorPush').doc(), {
+        topic: v.topic, title: push.title, body: v.body, data: push.data, tag: push.tag,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    await writer.commit();
+    return;
+  }
+  const messages: TopicMessage[] = variants.map((v) => ({
+    topic: v.topic,
+    notification: { title: push.title, body: v.body },
+    data: push.data,
+    android: { priority: 'high', notification: { channelId: 'messages', tag: push.tag, color: '#B7FF00' } },
+    apns: { payload: { aps: { sound: 'default', threadId: push.tag } } },
+  }));
+  const res = await getMessaging().sendEach(messages);
+  if (res.failureCount > 0) {
+    logger.warn('Fallo al enviar push de canal', {
+      chatId, errors: res.responses.filter((r) => !r.success).map((r) => r.error?.code),
+    });
+  }
 }
 
 export type ActivityType = 'reaction' | 'story_reply' | 'group_added' | 'contact_added';

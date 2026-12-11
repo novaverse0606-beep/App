@@ -10,6 +10,7 @@ export async function createEnv() {
     projectId: 'demo-zync',
     firestore: { rules: readFileSync(join(root, 'firestore.rules'), 'utf8'), host: '127.0.0.1', port: 8080 },
     storage: { rules: readFileSync(join(root, 'storage.rules'), 'utf8'), host: '127.0.0.1', port: 9199 },
+    database: { rules: readFileSync(join(root, 'database.rules.json'), 'utf8'), host: '127.0.0.1', port: 9000 },
   });
 }
 

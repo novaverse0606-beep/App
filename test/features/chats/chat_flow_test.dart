@@ -43,7 +43,6 @@ Future<TestBackend> seededBackend() async {
     },
     'lastMessageAt': t2,
     'memberState': <String, Object?>{},
-    'typing': <String, Object?>{},
     'unread': {'u1': 2},
     'pinnedMessageIds': <String>[],
   });

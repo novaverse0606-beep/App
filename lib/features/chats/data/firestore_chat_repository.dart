@@ -59,26 +59,11 @@ class FirestoreChatRepository implements ChatRepository {
           'lastMessage': null,
           'lastMessageAt': FieldValue.serverTimestamp(),
           'memberState': <String, Object?>{},
-          'typing': <String, Object?>{},
           'unread': <String, Object?>{},
           'pinnedMessageIds': <String>[],
         });
         return id;
       }, mapError: mapFirebaseError);
-
-  @override
-  Future<Result<void>> setTyping(
-    String chatId,
-    String uid, {
-    required bool typing,
-  }) => guard(
-    () => _chat(chatId).update({
-      'typing.$uid': typing
-          ? FieldValue.serverTimestamp()
-          : FieldValue.delete(),
-    }),
-    mapError: mapFirebaseError,
-  );
 
   @override
   Future<Result<void>> markDelivered(String chatId, String uid) => guard(

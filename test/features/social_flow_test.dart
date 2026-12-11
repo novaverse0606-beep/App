@@ -137,7 +137,6 @@ void main() {
       },
       'lastMessageAt': at,
       'memberState': <String, Object?>{},
-      'typing': <String, Object?>{},
       'unread': <String, Object?>{},
       'pinnedMessageIds': <String>[],
     });
@@ -174,7 +173,6 @@ void main() {
       'createdAt': at,
       'lastMessageAt': at,
       'memberState': <String, Object?>{},
-      'typing': <String, Object?>{},
       'unread': <String, Object?>{},
       'pinnedMessageIds': <String>[],
     });

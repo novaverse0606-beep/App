@@ -1,7 +1,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
 import { db } from './admin';
+import { syncMembers } from './chat_members';
 import { notifyAddedToGroup } from './notifications';
 
 /** Mismas acciones que `SystemAction` en Dart. */
@@ -142,30 +143,36 @@ async function writeEvents(chatId: string, channel: boolean, events: SystemEvent
 }
 
 /** Grupo o canal nuevo: aviso "X creó el grupo". */
-export const onChatCreated = onDocumentCreated('chats/{chatId}', async (event) => {
-  const chat = event.data?.data() as ChatData | undefined;
-  if (!chat || chat.type === 'direct' || !chat.createdBy) return;
-  await writeEvents(event.params.chatId, chat.type === 'channel', [
+async function chatCreated(chatId: string, chat: ChatData) {
+  if (chat.type === 'direct' || !chat.createdBy) return;
+  await writeEvents(chatId, chat.type === 'channel', [
     { action: 'created', actor: chat.createdBy, targets: [], title: chat.title ?? undefined },
   ]);
   if (chat.type === 'group') {
-    await notifyAddedToGroup(event.params.chatId, chat.title, chat.createdBy, chat.members ?? []);
+    await notifyAddedToGroup(chatId, chat.title, chat.createdBy, chat.members ?? []);
   }
-});
+}
 
-/**
- * Cambios de miembros, administradores, nombre, foto o descripción.
- * Se ejecuta en cada actualización del chat (también "escribiendo…"), pero
- * sale enseguida si no cambió nada de eso.
- */
-export const onChatUpdated = onDocumentUpdated('chats/{chatId}', async (event) => {
-  const before = event.data?.before.data() as ChatData | undefined;
-  const after = event.data?.after.data() as ChatData | undefined;
-  if (!before || !after) return;
-  await writeEvents(event.params.chatId, after.type === 'channel', diffChat(before, after));
+/** Cambios de miembros, administradores, nombre, foto o descripción. */
+async function chatUpdated(chatId: string, before: ChatData, after: ChatData) {
+  await writeEvents(chatId, after.type === 'channel', diffChat(before, after));
   // En los canales cada uno se une solo: no hay a quién avisar.
   if (after.type === 'group' && after.updatedBy) {
     const added = (after.members ?? []).filter((u) => !(before.members ?? []).includes(u));
-    await notifyAddedToGroup(event.params.chatId, after.title, after.updatedBy, added);
+    await notifyAddedToGroup(chatId, after.title, after.updatedBy, added);
   }
+}
+
+/**
+ * Un único disparador por escritura del chat (cada mensaje lo actualiza dos
+ * veces: último mensaje y no leídos), en vez de tres funciones distintas.
+ * Sale enseguida si no cambió nada que le interese.
+ */
+export const onChatWritten = onDocumentWritten('chats/{chatId}', async (event) => {
+  const { chatId } = event.params;
+  const before = event.data?.before.exists ? (event.data.before.data() as ChatData) : undefined;
+  const after = event.data?.after.exists ? (event.data.after.data() as ChatData) : undefined;
+  await syncMembers(chatId, before?.members, after?.members);
+  if (!before && after) await chatCreated(chatId, after);
+  else if (before && after) await chatUpdated(chatId, before, after);
 });

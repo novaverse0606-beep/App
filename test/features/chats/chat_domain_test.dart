@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zync/features/chats/data/chat_mapper.dart';
+import 'package:zync/features/chats/data/realtime_typing_repository.dart';
 import 'package:zync/features/chats/data/message_mapper.dart';
 import 'package:zync/features/chats/domain/chat.dart';
 import 'package:zync/features/chats/domain/delivery_status.dart';
@@ -93,17 +94,11 @@ void main() {
       expect(c.canPost('b'), isFalse);
       expect(c.canPost('x'), isFalse);
     });
-    test('usuarios escribiendo con expiración', () {
-      final c = Chat(
-        id: 'c',
-        type: ChatType.group,
-        members: const ['a', 'b', 'c'],
-        typing: {'a': t(0), 'b': t(8), 'c': t(1)},
-      );
-      expect(
-        c.typingUsers('a', now: t(10), timeout: const Duration(seconds: 6)),
-        ['b'],
-      );
+    test('"escribiendo" de RTDB: ignora valores no válidos', () {
+      expect(RealtimeTypingRepository.parse({'b': 1000, 'x': 'basura', 3: 5}), {
+        'b': DateTime.fromMillisecondsSinceEpoch(1000),
+      });
+      expect(RealtimeTypingRepository.parse(null), isEmpty);
     });
     test('otro miembro en chat directo', () {
       const c = Chat(id: 'c', type: ChatType.direct, members: ['a', 'b']);
@@ -212,7 +207,6 @@ void main() {
         'memberState': {
           'b': {'readAt': Timestamp.fromDate(t(5))},
         },
-        'typing': {'b': Timestamp.fromDate(t(6)), 'x': 'basura'},
         'unread': {'a': 3, 'b': 'no'},
         'lastMessage': {
           'id': 'm',
@@ -223,7 +217,6 @@ void main() {
       });
       expect(c.type, ChatType.group);
       expect(c.memberState['b']!.readAt, t(5));
-      expect(c.typing.keys, ['b']);
       expect(c.unreadFor('a'), 3);
       expect(c.unreadFor('b'), 0);
       expect(c.lastMessage!.type, MessageType.image);

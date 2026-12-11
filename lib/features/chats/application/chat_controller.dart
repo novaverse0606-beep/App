@@ -93,12 +93,12 @@ class ChatController extends Notifier<ComposerState> {
 
   @override
   ComposerState build() {
-    final chats = ref.read(chatRepositoryProvider);
+    final typing = ref.read(typingRepositoryProvider);
     final uid = ref.read(currentUidProvider);
     ref.onDispose(() {
       // Al salir del chat se borra la marca de "escribiendo".
       if (_typingSentAt != null) {
-        unawaited(chats.setTyping(chatId, uid, typing: false));
+        unawaited(typing.setTyping(chatId, uid, typing: false));
       }
     });
     return const ComposerState();
@@ -118,7 +118,7 @@ class ChatController extends Notifier<ComposerState> {
   /// Llamar en cada cambio de texto: avisa "escribiendo" sin saturar.
   void onTextChanged(String text, {DateTime? now}) {
     final t = now ?? DateTime.now();
-    final repo = ref.read(chatRepositoryProvider);
+    final repo = ref.read(typingRepositoryProvider);
     if (text.trim().isEmpty) {
       if (_typingSentAt != null) {
         _typingSentAt = null;
@@ -126,6 +126,8 @@ class ChatController extends Notifier<ComposerState> {
       }
       return;
     }
+    // En los canales no se avisa: serían miles de oyentes.
+    if (ref.read(chatProvider(chatId)).value?.type == ChatType.channel) return;
     if (_typingSentAt == null ||
         t.difference(_typingSentAt!) >= typingRefresh) {
       _typingSentAt = t;
@@ -160,7 +162,14 @@ class ChatController extends Notifier<ComposerState> {
     final editing = state.editing;
     final reply = _replyRef();
     state = state.copyWith(clearReply: true, clearEditing: true);
-    _typingSentAt = null; // `send` ya borra la marca en el mismo batch.
+    if (_typingSentAt != null) {
+      _typingSentAt = null;
+      unawaited(
+        ref
+            .read(typingRepositoryProvider)
+            .setTyping(chatId, _uid, typing: false),
+      );
+    }
     final messages = ref.read(messageRepositoryProvider);
     if (editing != null) {
       if (trimmed == editing.text) return const Result.ok(null);

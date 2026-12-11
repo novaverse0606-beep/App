@@ -6,11 +6,13 @@ import '../../profile/application/profile_providers.dart';
 import '../data/firestore_chat_repository.dart';
 import '../data/firestore_group_repository.dart';
 import '../data/firestore_message_repository.dart';
+import '../data/realtime_typing_repository.dart';
 import '../domain/chat.dart';
 import '../domain/chat_repository.dart';
 import '../domain/group_repository.dart';
 import '../domain/message.dart';
 import '../domain/message_repository.dart';
+import '../domain/typing_repository.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>(
   (ref) => FirestoreChatRepository(ref.watch(firestoreProvider)),
@@ -22,6 +24,17 @@ final messageRepositoryProvider = Provider<MessageRepository>(
     ref.watch(mediaRepositoryProvider),
   ),
 );
+
+final typingRepositoryProvider = Provider<TypingRepository>(
+  (ref) => RealtimeTypingRepository(ref.watch(realtimeDatabaseProvider)),
+);
+
+/// Quién está escribiendo en un chat (uid → hora de su última marca).
+/// Se escucha solo mientras algo visible lo necesita.
+final typingProvider = StreamProvider.autoDispose
+    .family<Map<String, DateTime>, String>(
+      (ref, chatId) => ref.watch(typingRepositoryProvider).watch(chatId),
+    );
 
 /// Todos los chats del usuario actual, en tiempo real.
 final chatsProvider = StreamProvider<List<Chat>>((ref) {

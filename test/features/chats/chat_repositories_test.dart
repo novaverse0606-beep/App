@@ -45,25 +45,18 @@ void main() {
       expect(await chats.openDirectChat('u1', 'u1'), isA<Err<String>>());
     });
 
-    test(
-      'marca leído, entregado y escribiendo solo para el propio usuario',
-      () async {
-        final id = await direct();
-        await db.doc('chats/$id').update({'unread.u1': 3});
-        await chats.markRead(id, 'u1');
-        await chats.setTyping(id, 'u1', typing: true);
-        var chat = (await chats.watchChat(id).first)!;
-        expect(chat.unreadFor('u1'), 0);
-        expect(chat.memberState['u1']?.readAt, isNotNull);
-        expect(chat.typing.keys, ['u1']);
+    test('marca leído y entregado solo para el propio usuario', () async {
+      final id = await direct();
+      await db.doc('chats/$id').update({'unread.u1': 3});
+      await chats.markRead(id, 'u1');
+      var chat = (await chats.watchChat(id).first)!;
+      expect(chat.unreadFor('u1'), 0);
+      expect(chat.memberState['u1']?.readAt, isNotNull);
 
-        await chats.setTyping(id, 'u1', typing: false);
-        await chats.markDelivered(id, 'u2');
-        chat = (await chats.watchChat(id).first)!;
-        expect(chat.typing, isEmpty);
-        expect(chat.memberState['u2']?.deliveredAt, isNotNull);
-      },
-    );
+      await chats.markDelivered(id, 'u2');
+      chat = (await chats.watchChat(id).first)!;
+      expect(chat.memberState['u2']?.deliveredAt, isNotNull);
+    });
 
     test('guarda ajustes privados por chat', () async {
       await chats.updateChatSettings(
@@ -79,9 +72,8 @@ void main() {
   });
 
   group('MessageRepository', () {
-    test('envía, actualiza el último mensaje y limpia "escribiendo"', () async {
+    test('envía y actualiza el último mensaje', () async {
       final id = await direct();
-      await chats.setTyping(id, 'u1', typing: true);
       final sent = await messages.send(
         'u1',
         OutgoingMessage(
@@ -101,7 +93,6 @@ void main() {
       expect(chat.lastMessage!.id, messageId);
       expect(chat.lastMessage!.preview, 'Hola, ¿qué tal?');
       expect(chat.lastMessage!.senderId, 'u1');
-      expect(chat.typing, isEmpty);
       expect(chat.memberState['u1']?.readAt, isNotNull);
 
       final list = await messages.watchMessages(id).first;

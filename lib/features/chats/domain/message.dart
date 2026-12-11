@@ -66,7 +66,7 @@ class ForwardReference {
 }
 
 /// Acciones registradas como mensajes de sistema en grupos y canales.
-/// Los crea la Cloud Function `onChatUpdated` (los clientes no pueden).
+/// Los crea la Cloud Function `onChatWritten` (los clientes no pueden).
 enum SystemAction {
   created,
   added,

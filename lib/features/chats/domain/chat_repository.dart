@@ -12,12 +12,6 @@ abstract interface class ChatRepository {
   /// Abre (o crea) el chat directo con [otherUid]. Devuelve el id.
   Future<Result<String>> openDirectChat(String myUid, String otherUid);
 
-  Future<Result<void>> setTyping(
-    String chatId,
-    String uid, {
-    required bool typing,
-  });
-
   Future<Result<void>> markDelivered(String chatId, String uid);
 
   /// Marca leído y reinicia el contador de no leídos.

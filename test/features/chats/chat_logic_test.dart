@@ -139,36 +139,39 @@ void main() {
   });
 
   group('ChatController', () {
-    test(
-      '"escribiendo" se renueva cada 4 s y se borra al vaciar el texto',
-      () async {
-        final backend = await TestBackend.signedInWithProfile();
-        final c = await backend.readyContainer();
-        addTearDown(c.dispose);
-        await c.read(chatRepositoryProvider).openDirectChat('u1', 'u2');
-        const id = 'direct_u1_u2';
-        final sub = c.listen(chatControllerProvider(id), (_, _) {});
-        addTearDown(sub.close);
-        final ctrl = c.read(chatControllerProvider(id).notifier);
-        final t0 = DateTime(2026);
-        Future<Map<String, Object?>> typing() async =>
-            ((await backend.db.doc('chats/$id').get()).data()!['typing'] as Map)
-                .cast();
+    test('"escribiendo" se renueva cada 4 s y se borra al vaciar el texto o enviar', () async {
+      final backend = await TestBackend.signedInWithProfile();
+      final c = await backend.readyContainer();
+      addTearDown(c.dispose);
+      await c.read(chatRepositoryProvider).openDirectChat('u1', 'u2');
+      const id = 'direct_u1_u2';
+      final sub = c.listen(chatControllerProvider(id), (_, _) {});
+      addTearDown(sub.close);
+      final ctrl = c.read(chatControllerProvider(id).notifier);
+      final t0 = DateTime(2026);
+      final writes = backend.typing.writes;
 
-        ctrl.onTextChanged('h', now: t0);
-        await pumpEventQueue();
-        final first = (await typing())['u1'];
-        expect(first, isNotNull);
+      ctrl.onTextChanged('h', now: t0);
+      await pumpEventQueue();
+      expect(writes, ['$id:u1:true']);
 
-        ctrl.onTextChanged('ho', now: t0.add(const Duration(seconds: 1)));
-        await pumpEventQueue();
-        expect((await typing())['u1'], first, reason: 'no repite escrituras');
+      ctrl.onTextChanged('ho', now: t0.add(const Duration(seconds: 1)));
+      await pumpEventQueue();
+      expect(writes, hasLength(1), reason: 'no repite escrituras');
 
-        ctrl.onTextChanged('', now: t0.add(const Duration(seconds: 2)));
-        await pumpEventQueue();
-        expect(await typing(), isEmpty);
-      },
-    );
+      ctrl.onTextChanged('hol', now: t0.add(const Duration(seconds: 5)));
+      await pumpEventQueue();
+      expect(writes, hasLength(2), reason: 'renueva a los 4 s');
+
+      ctrl.onTextChanged('', now: t0.add(const Duration(seconds: 6)));
+      await pumpEventQueue();
+      expect(writes.last, '$id:u1:false');
+      expect(backend.typing.of(id), isEmpty);
+
+      ctrl.onTextChanged('otra', now: t0.add(const Duration(seconds: 7)));
+      await ctrl.sendText('otra');
+      expect(writes.last, '$id:u1:false', reason: 'enviar borra la marca');
+    });
 
     test('responder, editar y adjuntar', () async {
       final backend = await TestBackend.signedInWithProfile();

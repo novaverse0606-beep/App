@@ -14,6 +14,7 @@ import '../data/prefs_device_identity.dart';
 import '../domain/activity_item.dart';
 import '../domain/device.dart';
 import '../domain/push_messaging.dart';
+import 'channel_topics.dart';
 
 final pushMessagingProvider = Provider<PushMessaging>(
   (ref) => FirebasePushMessaging(ref.watch(firebaseMessagingProvider)),
@@ -22,6 +23,8 @@ final pushMessagingProvider = Provider<PushMessaging>(
 final localNotifierProvider = Provider<LocalNotifier>(
   (ref) => FlutterLocalNotifier(),
 );
+
+final topicStoreProvider = Provider<TopicStore>((ref) => PrefsTopicStore());
 
 final deviceIdentityProvider = Provider<DeviceIdentity>(
   (ref) => PrefsDeviceIdentity(),
@@ -83,6 +86,8 @@ class DeviceRegistrar {
     try {
       final id = await _ref.read(deviceIdentityProvider).deviceId();
       await _ref.read(deviceRepositoryProvider).remove(uid, id);
+      // Los temas no dependen de la cuenta: hay que darse de baja a mano.
+      await _ref.read(channelTopicSyncProvider).clear();
       await _ref.read(pushMessagingProvider).unregister();
     } catch (e) {
       debugPrint('No se pudo dar de baja el dispositivo: $e');

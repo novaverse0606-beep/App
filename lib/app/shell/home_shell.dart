@@ -8,6 +8,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../features/chats/application/chat_providers.dart';
 import '../../features/chats/application/delivery_receipts.dart';
 import '../../features/notifications/application/notification_providers.dart';
+import '../../features/notifications/application/channel_topics.dart';
 import '../../features/notifications/application/push_controller.dart';
 import '../../shared/widgets/widgets.dart';
 
@@ -61,6 +62,7 @@ class HomeShell extends ConsumerWidget {
       ..watch(deliveryReceiptsProvider)
       // Notificaciones push mientras hay sesión.
       ..watch(pushControllerProvider)
+      ..watch(channelTopicObserverProvider)
       // Aprendizaje del asistente (solo si el usuario lo activó).
       ..watch(aiLearningObserverProvider);
     final unreadChats = ref.watch(unreadChatsCountProvider);

@@ -46,7 +46,6 @@ class Chat {
     this.lastMessage,
     this.lastMessageAt,
     this.memberState = const {},
-    this.typing = const {},
     this.unreadCounts = const {},
     this.pinnedMessageIds = const [],
     this.isPublic = false,
@@ -68,9 +67,6 @@ class Chat {
   final LastMessage? lastMessage;
   final DateTime? lastMessageAt;
   final Map<String, MemberState> memberState;
-
-  /// uid → última vez que escribió algo.
-  final Map<String, DateTime> typing;
 
   /// uid → mensajes sin leer (mantenido por Cloud Functions).
   final Map<String, int> unreadCounts;
@@ -105,16 +101,6 @@ class Chat {
       type == ChatType.channel ? maxChannelMembers : maxGroupMembers;
 
   int unreadFor(String uid) => unreadCounts[uid] ?? 0;
-
-  /// Usuarios (excepto [myUid]) que escribieron hace menos de [timeout].
-  List<String> typingUsers(
-    String myUid, {
-    required DateTime now,
-    required Duration timeout,
-  }) => [
-    for (final e in typing.entries)
-      if (e.key != myUid && now.difference(e.value) < timeout) e.key,
-  ];
 }
 
 /// Ajustes privados de un usuario sobre un chat

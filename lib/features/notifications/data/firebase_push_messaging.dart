@@ -45,6 +45,13 @@ class FirebasePushMessaging implements PushMessaging {
       FirebaseMessaging.onMessageOpenedApp.map(fromRemote);
 
   @override
+  Future<void> subscribe(String topic) => _messaging.subscribeToTopic(topic);
+
+  @override
+  Future<void> unsubscribe(String topic) =>
+      _messaging.unsubscribeFromTopic(topic);
+
+  @override
   Future<PushMessage?> initialMessage() async {
     final m = await _messaging.getInitialMessage();
     return m == null ? null : fromRemote(m);

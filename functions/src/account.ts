@@ -52,7 +52,6 @@ export async function deleteUserData(uid: string): Promise<void> {
       members,
       admins,
       [`memberState.${uid}`]: FieldValue.delete(),
-      [`typing.${uid}`]: FieldValue.delete(),
       [`unread.${uid}`]: FieldValue.delete(),
     });
   }

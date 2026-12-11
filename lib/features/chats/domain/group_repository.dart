@@ -30,7 +30,7 @@ class NewGroup {
 }
 
 /// Gestión de grupos y canales. Cada cambio guarda `updatedBy` para que la
-/// Cloud Function `onChatUpdated` registre quién lo hizo en el chat.
+/// Cloud Function `onChatWritten` registre quién lo hizo en el chat.
 abstract interface class GroupRepository {
   Future<Result<String>> create(String uid, NewGroup group);
 

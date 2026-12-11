@@ -5,7 +5,7 @@
 export { deleteAccount } from './account';
 export { mirrorPresence, onPrivacyChanged } from './presence';
 export { onMessageCreated, onMessageUpdated } from './messages';
-export { onChatCreated, onChatUpdated } from './groups';
+export { onChatWritten } from './groups';
 export { onStoryDeleted, cleanupExpiredStories } from './stories';
 export { onContactAdded } from './notifications';
 export { aiAsk, aiLearn, aiRemember, transcribeVoice } from './ai/core';

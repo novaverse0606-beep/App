@@ -11,7 +11,7 @@ const DIRECT = 'direct_ana_beto';
 const newChat = (extra) => ({
   admins: [], title: null, photoUrl: null, description: null, createdBy: 'ana',
   createdAt: serverTimestamp(), lastMessage: null, lastMessageAt: serverTimestamp(),
-  memberState: {}, typing: {}, unread: {}, pinnedMessageIds: [], ...extra,
+  memberState: {}, unread: {}, pinnedMessageIds: [], ...extra,
 });
 const textMessage = (senderId, text = 'Hola') => ({
   senderId, type: 'text', text, enc: 'none', attachment: null, replyTo: null,
@@ -138,7 +138,8 @@ describe('chats', () => {
   it('estado de lectura: solo el propio y contador a cero', async () => {
     const ref = doc(db('ana'), 'chats', DIRECT);
     await assertSucceeds(updateDoc(ref, { 'memberState.ana.readAt': serverTimestamp(), 'unread.ana': 0 }));
-    await assertSucceeds(updateDoc(ref, { 'typing.ana': serverTimestamp() }));
+    // "Escribiendo…" ya no vive en Firestore (está en Realtime Database).
+    await assertFails(updateDoc(ref, { 'typing.ana': serverTimestamp() }));
     await assertFails(updateDoc(ref, { 'memberState.beto.readAt': serverTimestamp() }));
     await assertFails(updateDoc(ref, { 'unread.ana': 5 }));
     await assertFails(updateDoc(ref, { 'unread.beto': 0 }));
@@ -181,13 +182,10 @@ describe('chats', () => {
       lastMessageAt: serverTimestamp(),
       'memberState.ana.readAt': serverTimestamp(),
       'memberState.ana.deliveredAt': serverTimestamp(),
-      'typing.ana': deleteField(),
     });
     await assertSucceeds(b.commit());
 
     const chat = doc(d, 'chats', DIRECT);
-    await assertSucceeds(updateDoc(chat, { 'typing.ana': serverTimestamp() }));
-    await assertSucceeds(updateDoc(chat, { 'typing.ana': deleteField() }));
     await assertSucceeds(updateDoc(chat, { 'memberState.ana.deliveredAt': serverTimestamp() }));
     await assertSucceeds(updateDoc(chat, {
       'memberState.ana.deliveredAt': serverTimestamp(),

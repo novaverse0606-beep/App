@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry;
+    show LicenseEntryWithLineBreaks, LicenseRegistry, kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app.dart';
 import 'app/configuration_error_app.dart';
 import 'core/config/app_config.dart';
+import 'core/diagnostics/crash_reporter.dart';
 import 'core/firebase/emulators.dart';
 import 'core/firebase/firebase_providers.dart';
 import 'features/notifications/data/background_handler.dart';
@@ -41,14 +43,23 @@ Future<void> bootstrap() async {
     return;
   }
 
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    // Etapa 9: enviar a Crashlytics.
-  };
+  // Crashlytics solo en compilaciones de producción contra Firebase real.
+  final CrashReporter reporter = kReleaseMode && !config.useEmulators
+      ? FirebaseCrashReporter(FirebaseCrashlytics.instance)
+      : const DebugCrashReporter();
+  installErrorHandlers(reporter);
+  unawaited(
+    CrashReportPreference.load()
+        .then(reporter.setEnabled)
+        .catchError((Object e) => debugPrint('Crashlytics: $e')),
+  );
 
   runApp(
     ProviderScope(
-      overrides: [appConfigProvider.overrideWithValue(config)],
+      overrides: [
+        appConfigProvider.overrideWithValue(config),
+        crashReporterProvider.overrideWithValue(reporter),
+      ],
       child: const ZyncApp(),
     ),
   );

@@ -1,17 +1,20 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/app_constants.dart';
+import '../../application/chat_providers.dart';
 import '../../domain/chat.dart';
 
 /// Expone quién está escribiendo en [chat] y se reconstruye solo cuando la
-/// marca caduca.
+/// marca caduca. En los canales no se usa (solo publican administradores y
+/// serían miles de oyentes por cada pulsación).
 ///
 /// La caducidad se mide con el reloj local desde que se *recibió* cada
 /// marca (no con la hora del servidor), así un reloj del móvil desajustado
 /// no deja el indicador fijo ni lo oculta.
-class TypingBuilder extends StatefulWidget {
+class TypingBuilder extends ConsumerStatefulWidget {
   const TypingBuilder({
     super.key,
     required this.chat,
@@ -24,10 +27,10 @@ class TypingBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, List<String> typingUids) builder;
 
   @override
-  State<TypingBuilder> createState() => _TypingBuilderState();
+  ConsumerState<TypingBuilder> createState() => _TypingBuilderState();
 }
 
-class _TypingBuilderState extends State<TypingBuilder> {
+class _TypingBuilderState extends ConsumerState<TypingBuilder> {
   /// uid → (marca del servidor, momento local en que se recibió).
   final _seen = <String, (DateTime, DateTime)>{};
   Timer? _timer;
@@ -38,9 +41,8 @@ class _TypingBuilderState extends State<TypingBuilder> {
     super.dispose();
   }
 
-  List<String> _active() {
+  List<String> _active(Map<String, DateTime> typing) {
     final now = DateTime.now();
-    final typing = widget.chat.typing;
     _seen.removeWhere((uid, _) => !typing.containsKey(uid));
     for (final e in typing.entries) {
       if (e.key == widget.myUid) continue;
@@ -68,5 +70,11 @@ class _TypingBuilderState extends State<TypingBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _active());
+  Widget build(BuildContext context) {
+    final chat = widget.chat;
+    final typing = chat.type == ChatType.channel
+        ? const <String, DateTime>{}
+        : ref.watch(typingProvider(chat.id)).value ?? const {};
+    return widget.builder(context, _active(typing));
+  }
 }

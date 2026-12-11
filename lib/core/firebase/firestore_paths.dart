@@ -41,4 +41,6 @@ abstract final class StoragePaths {
 
 abstract final class RealtimePaths {
   static String status(String uid) => 'status/$uid';
+  static String typingChat(String chatId) => 'typing/$chatId';
+  static String typing(String chatId, String uid) => 'typing/$chatId/$uid';
 }

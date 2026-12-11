@@ -8,6 +8,21 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['state', 'lastChanged']) && (newData.child('state').val() === 'online' || newData.child('state').val() === 'offline')"
       }
+    },
+    "chatMembers": {
+      "$chatId": {
+        ".read": false,
+        ".write": false
+      }
+    },
+    "typing": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chatMembers').child($chatId).child(auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('chatMembers').child($chatId).child(auth.uid).exists()",
+          ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 60000"
+        }
+      }
     }
   }
 }

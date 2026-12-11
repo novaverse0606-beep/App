@@ -3,7 +3,7 @@ import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/fire
 import { logger } from 'firebase-functions/v2';
 
 import { db, storage } from './admin';
-import { addActivity, displayName, removeActivity, sendPush } from './notifications';
+import { addActivity, displayName, removeActivity, sendChannelPush, sendPush, type Push } from './notifications';
 
 interface MessageData {
   senderId?: string;
@@ -36,6 +36,19 @@ export function previewOf(m: MessageData): string {
   }
 }
 
+/** Máximo de incrementos por escritura (Firestore admite 500 transformaciones). */
+export const unreadChunkSize = 400;
+
+/** Incrementos de no leídos para todos menos [sender], en lotes. */
+export function unreadChunks(members: string[], sender: string): Record<string, FieldValue>[] {
+  const others = members.filter((u) => u !== sender);
+  const chunks: Record<string, FieldValue>[] = [];
+  for (let i = 0; i < others.length; i += unreadChunkSize) {
+    chunks.push(Object.fromEntries(others.slice(i, i + unreadChunkSize).map((u) => [`unread.${u}`, FieldValue.increment(1)])));
+  }
+  return chunks;
+}
+
 /**
  * Nuevo mensaje: incrementa el contador de no leídos de los demás miembros
  * (los clientes no pueden: las reglas solo les dejan poner el suyo a 0),
@@ -48,11 +61,9 @@ export const onMessageCreated = onDocumentCreated('chats/{chatId}/messages/{mess
   const chatRef = db().doc(`chats/${event.params.chatId}`);
   const chat = await chatRef.get();
   const members = (chat.get('members') as string[] | undefined) ?? [];
-  const updates: Record<string, FieldValue> = {};
-  for (const uid of members) {
-    if (uid !== message.senderId) updates[`unread.${uid}`] = FieldValue.increment(1);
-  }
-  if (Object.keys(updates).length > 0) await chatRef.update(updates);
+  // Firestore limita las transformaciones por escritura: en canales grandes
+  // el contador se reparte en varias actualizaciones.
+  for (const chunk of unreadChunks(members, message.senderId)) await chatRef.update(chunk);
 
   const { chatId, messageId } = event.params;
   const recipients = members.filter((u) => u !== message.senderId);
@@ -60,7 +71,7 @@ export const onMessageCreated = onDocumentCreated('chats/{chatId}/messages/{mess
   const title = chat.get('title') as string | undefined;
   const sender = await displayName(message.senderId);
   const encrypted = !!message.enc && message.enc !== 'none';
-  await sendPush(recipients, {
+  const push: Push = {
     kind: type === 'direct' ? 'messages' : 'groups',
     title: type === 'direct' ? sender : type === 'channel' ? (title || 'Canal') : `${sender} · ${title || 'Grupo'}`,
     body: encrypted ? '' : previewOf(message),
@@ -68,7 +79,14 @@ export const onMessageCreated = onDocumentCreated('chats/{chatId}/messages/{mess
     chatId,
     tag: chatId,
     data: { type: 'message', chatId, messageId, actorId: message.senderId },
-  });
+  };
+  // Canales públicos: por temas (escala a miles de suscriptores). El resto,
+  // dispositivo a dispositivo respetando los ajustes de cada uno.
+  if (type === 'channel' && chat.get('isPublic') === true) {
+    await sendChannelPush(chatId, push);
+  } else {
+    await sendPush(recipients, push);
+  }
 
   // Respuesta a una historia: aviso para su autor.
   const storyId = message.replyTo?.storyId;

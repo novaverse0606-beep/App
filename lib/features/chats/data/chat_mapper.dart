@@ -29,7 +29,6 @@ abstract final class ChatMapper {
           readAt: FirestoreRead.date(FirestoreRead.map(e.value)['readAt']),
         ),
     },
-    typing: FirestoreRead.dateMap(data['typing']),
     unreadCounts: {
       for (final e in FirestoreRead.map(data['unread']).entries)
         e.key: ?FirestoreRead.integer(e.value),

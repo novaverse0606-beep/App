@@ -144,11 +144,11 @@ service cloud.firestore {
     function validNewChat(chatId, d) {
       return d.keys().hasOnly(['type', 'members', 'admins', 'title', 'photoUrl', 'description',
                                'createdBy', 'createdAt', 'lastMessage', 'lastMessageAt',
-                               'memberState', 'typing', 'unread', 'pinnedMessageIds',
+                               'memberState', 'unread', 'pinnedMessageIds',
                                'isPublic', 'searchKeys', 'updatedBy'])
         && d.createdBy == me() && isNow(d.createdAt) && isNow(d.lastMessageAt)
         && d.lastMessage == null
-        && d.memberState == {} && d.typing == {} && d.unread == {}
+        && d.memberState == {} && d.unread == {}
         && d.pinnedMessageIds == []
         && d.members is list && me() in d.members
         && (
@@ -179,16 +179,16 @@ service cloud.firestore {
             && isNow(data().lastMessageAt));
     }
 
-    // Estado propio: entrega/lectura, escribiendo y contador (solo a 0).
+    // Estado propio: entrega/lectura y contador (solo a 0).
+    // "Escribiendo…" vive en Realtime Database (`typing/{chatId}/{uid}`).
     function validOwnState() {
       return onlyOwnKey('memberState', me())
-        && onlyOwnKey('typing', me())
         && onlyOwnKey('unread', me())
         && (!(me() in data().get('unread', {})) || data().unread[me()] == 0);
     }
 
     // Quien cambia miembros o datos del grupo se identifica en `updatedBy`
-    // (lo usa la Function `onChatUpdated` para los avisos de sistema).
+    // (lo usa la Function `onChatWritten` para los avisos de sistema).
     function signsChange() {
       return !changedKeys().hasAny(['members', 'admins', 'title', 'description', 'photoUrl', 'isPublic'])
         || data().get('updatedBy', null) == me();
@@ -211,7 +211,7 @@ service cloud.firestore {
 
       allow update: if isMemberOf(resource.data) && signsChange() && (
         // 1) Miembro: estado propio y/o último mensaje.
-        (onlyChanged(['memberState', 'typing', 'unread', 'lastMessage', 'lastMessageAt'])
+        (onlyChanged(['memberState', 'unread', 'lastMessage', 'lastMessageAt'])
           && validOwnState() && validLastMessage(resource.data))
         ||
         // 2) Administrador de grupo/canal: información y miembros.

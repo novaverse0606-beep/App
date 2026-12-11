@@ -57,6 +57,8 @@ class PushController {
   }
 
   void _onForeground(PushMessage message) {
+    // Los temas de canal también llegan a quien publicó.
+    if (message.actorId == uid && message.type == 'message') return;
     final chatId = message.chatId;
     if (chatId != null && _ref.read(openChatsProvider).isOpen(chatId)) return;
     unawaited(_ref.read(localNotifierProvider).show(message));

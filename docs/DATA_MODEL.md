@@ -52,7 +52,6 @@ recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 | `lastMessage` | map | `{ id, senderId, type, preview, createdAt }` — lo escribe quien envía; `onMessageUpdated` corrige `preview` al editar/eliminar |
 | `lastMessageAt` | timestamp | orden de la lista |
 | `memberState` | map | `{ uid: { deliveredAt, readAt } }` → estado de entrega |
-| `typing` | map | `{ uid: timestamp }` |
 | `unread` | map | `{ uid: int }` — lo incrementa Cloud Functions; cada usuario solo puede ponerse el suyo a 0 |
 | `pinnedMessageIds` | string[] | mensajes fijados |
 | `isPublic` | bool | solo canales: buscable, legible y unible por cualquiera |
@@ -77,7 +76,7 @@ Id de chat directo: `direct_<uidMenor>_<uidMayor>` (evita duplicados sin consult
 | `deletedForAll` | bool | borra contenido, conserva marcador |
 | `deletedFor` | string[] | "eliminar para mí" |
 | `transcript` | map? | `{ status: pending\|done\|failed, text?, lang? }` — solo lo escribe `transcribeVoice` |
-| `system` | map? | solo `type: system` (lo escribe `onChatUpdated`): `{ action, targets[], title? }` |
+| `system` | map? | solo `type: system` (lo escribe `onChatWritten`): `{ action, targets[], title? }` |
 
 ### `stories/{storyId}`
 `authorId`, `type: image|text`, `mediaUrl?`, `mediaPath?` (`stories/{uid}/…`), `text?` (texto o pie), `background?` (ARGB),
@@ -93,7 +92,8 @@ Solo lo escriben Functions; el cliente lee, cambia `read` y borra. IDs: `reactio
 `story_reply_{msg}`, `group_added_{chat}`, `contact_added_{uid}`.
 
 ### `_emulatorPush/{id}` — solo en el emulador
-Registro de los push que se habrían enviado (las pruebas lo consultan).
+Registro de los push que se habrían enviado (las pruebas lo consultan): `uid` y `fid`
+para envíos por dispositivo, `topic` para canales públicos.
 
 ### `aiMemory/{uid}/entries/{id}` — AI_CORE
 `text`, `kind: fact|preference`, `embedding: number[]`, `source: { chatId?, messageIds[] }`
@@ -108,6 +108,13 @@ El dueño lee y borra; **solo las Functions crean o modifican** (máx. 1000 por 
 
 ## Realtime Database
 `status/{uid}: { state: online|offline, lastChanged }` — solo el dueño escribe.
+
+`typing/{chatId}/{uid}: timestamp` — "escribiendo…". Solo miembros leen; cada
+uno escribe su marca (hora del servidor). Se borra con `onDisconnect`.
+
+`chatMembers/{chatId}/{uid}: true` — copia de `chats/{id}.members` que mantiene
+`onChatWritten`; las reglas de RTDB la usan (no pueden leer Firestore). Ningún
+cliente la lee ni la escribe.
 
 ## Storage
 ```

@@ -4,12 +4,14 @@ Mensajería móvil (Flutter + Firebase) con historias, grupos, canales, notas de
 voz y una arquitectura preparada para un asistente de IA con memoria por usuario.
 
 > La app **no** tiene cifrado de extremo a extremo todavía. Está preparada para
-> incorporarlo (ver `lib/core/security/message_cipher.dart`).
+> incorporarlo (ver `docs/SECURITY.md` §5).
 
 ## Documentación
 - `docs/ARCHITECTURE.md` — decisiones técnicas, estructura, plan por etapas.
 - `docs/DATA_MODEL.md` — colecciones de Firestore, RTDB y Storage.
 - `docs/FIREBASE_SETUP.md` — cómo conectar tu proyecto Firebase.
+- `docs/SECURITY.md` — controles, riesgos conocidos y lista antes de publicar.
+- `docs/DESIGN_SYSTEM.md` — paleta, tipografía y componentes.
 
 ## Comandos
 ```bash
