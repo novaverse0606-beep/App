@@ -7,6 +7,8 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
+import 'package:zync/ai_core/ai_core.dart';
+import 'package:zync/core/errors/app_failure.dart';
 import 'package:zync/core/errors/result.dart';
 import 'package:zync/core/firebase/firebase_providers.dart';
 import 'package:zync/features/auth/application/session.dart';
@@ -234,6 +236,44 @@ class FakeDeviceIdentity implements DeviceIdentity {
   Future<String> deviceId() async => 'device-1';
 }
 
+/// IA simulada: registra llamadas y responde lo configurado.
+class FakeAiGateway implements AiGateway {
+  final calls = <String>[];
+  AssistantReply reply = const AssistantReply(answer: 'Respuesta de prueba');
+  AppFailure? failure;
+
+  @override
+  Future<Result<AssistantReply>> ask(
+    String question, {
+    List<AiMessage> history = const [],
+  }) async {
+    calls.add('ask:$question:${history.length}');
+    final f = failure;
+    return f == null ? Result.ok(reply) : Result.err(f);
+  }
+
+  @override
+  Future<Result<void>> remember(String text) async {
+    calls.add('remember:$text');
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<Result<LearnResult>> learn(String chatId) async {
+    calls.add('learn:$chatId');
+    return const Result.ok(LearnResult(added: 2, processed: 5));
+  }
+
+  @override
+  Future<Result<String>> transcribe({
+    required String chatId,
+    required String messageId,
+  }) async {
+    calls.add('transcribe:$chatId/$messageId');
+    return const Result.ok('hola');
+  }
+}
+
 /// Reloj controlable.
 class FakeClock {
   DateTime now = DateTime(2026, 12, 10, 12);
@@ -258,6 +298,7 @@ class TestBackend {
   final clock = FakeClock();
   final push = FakePushMessaging();
   final notifier = FakeLocalNotifier();
+  final ai = FakeAiGateway();
 
   List<Override> get overrides => [
     firebaseAuthProvider.overrideWithValue(auth),
@@ -276,6 +317,7 @@ class TestBackend {
     pushMessagingProvider.overrideWithValue(push),
     localNotifierProvider.overrideWithValue(notifier),
     deviceIdentityProvider.overrideWithValue(FakeDeviceIdentity()),
+    aiGatewayProvider.overrideWithValue(ai),
   ];
 
   /// Usuario con sesión y perfil completo.

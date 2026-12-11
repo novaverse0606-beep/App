@@ -244,6 +244,8 @@ class _BubbleContent extends StatelessWidget {
         _FileAttachment(attachment: attachment),
       if (attachment != null && message.type == MessageType.voice)
         VoiceMessagePlayer(message: message),
+      if (message.type == MessageType.voice && message.transcript != null)
+        _TranscriptView(transcript: message.transcript!, mine: mine),
     ];
 
     final hasText =
@@ -313,6 +315,48 @@ class _BubbleContent extends StatelessWidget {
 }
 
 /// Hora, "editado", estrella y estado de entrega.
+/// Transcripción de una nota de voz (AI_CORE), bajo el reproductor.
+class _TranscriptView extends StatelessWidget {
+  const _TranscriptView({required this.transcript, required this.mine});
+
+  final Transcript transcript;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = mine ? AppColors.onLime : AppColors.white;
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: color.withValues(alpha: 0.85));
+    final child = switch (transcript.status) {
+      TranscriptStatus.pending => Text('Transcribiendo…', style: style),
+      TranscriptStatus.failed => Text(
+        'No se pudo transcribir',
+        style: style?.copyWith(fontStyle: FontStyle.italic),
+      ),
+      TranscriptStatus.done => SelectableText(
+        transcript.text ?? '',
+        style: style?.copyWith(color: color),
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.subtitles_outlined, size: 14, color: style?.color),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(child: child),
+        ],
+      ),
+    );
+  }
+}
+
 class _Meta extends StatelessWidget {
   const _Meta({
     required this.message,

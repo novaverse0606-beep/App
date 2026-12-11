@@ -29,6 +29,9 @@ abstract final class AppRoutes {
   static const profile = '/profile';
   static const editProfile = '/profile/edit';
   static const settings = '/settings';
+  static const aiSettings = '/settings/ai';
+  static const aiMemories = '/settings/ai/memories';
+  static const assistant = '/assistant';
 
   /// Accesibles sin sesión.
   static const public = {login, register, forgotPassword};

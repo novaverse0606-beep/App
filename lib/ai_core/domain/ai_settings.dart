@@ -26,6 +26,12 @@ class AiSettings {
   /// Si es `false` (por defecto) solo se aprende de los mensajes propios.
   final bool includeOthersMessages;
 
+  bool get canTranscribe => enabled && transcriptionEnabled;
+
+  /// `true` si el asistente puede aprender de [chatId].
+  bool learnsFrom(String chatId) =>
+      enabled && learningEnabled && authorizedChatIds.contains(chatId);
+
   AiSettings copyWith({
     bool? enabled,
     bool? learningEnabled,

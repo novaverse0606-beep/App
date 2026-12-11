@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai_core/presentation/ai_settings_screen.dart';
+import '../../ai_core/presentation/assistant_screen.dart';
+import '../../ai_core/presentation/memories_screen.dart';
 import '../../features/activity/presentation/activity_screen.dart';
 import '../../features/auth/application/session.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
@@ -89,6 +92,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.settings,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'ai',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (_, _) => const AiSettingsScreen(),
+            routes: [_modal('memories', const MemoriesScreen())],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.assistant,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const AssistantScreen(),
       ),
       GoRoute(
         path: '/chat/:chatId',

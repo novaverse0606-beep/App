@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_constants.dart';
@@ -6,6 +7,8 @@ import '../../../core/errors/result.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../ai_core/ai_core.dart';
+import '../../../app/router/app_routes.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/application/session.dart';
 import '../../notifications/application/push_controller.dart';
@@ -138,6 +141,18 @@ class SettingsScreen extends ConsumerWidget {
             },
             const SectionHeader('Notificaciones'),
             ..._notificationTiles(context, ref),
+            const SectionHeader('Inteligencia artificial'),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Asistente IA'),
+              subtitle: Text(
+                (ref.watch(aiSettingsProvider).value?.enabled ?? false)
+                    ? 'Activado'
+                    : 'Desactivado',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(AppRoutes.aiSettings),
+            ),
             const SectionHeader('Información'),
             ListTile(
               leading: const Icon(Icons.description_outlined),

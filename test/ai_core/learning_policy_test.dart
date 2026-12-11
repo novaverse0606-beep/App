@@ -117,11 +117,24 @@ void main() {
     expect(eval(allowed, m(enc: 'x3dh-v1')), LearningDenial.encrypted);
   });
 
-  test('el sumidero por defecto descarta eventos', () {
-    const sink = DiscardingAiEventSink();
-    expect(
-      () => sink.add(MessageObserved('ana', chat: chat, message: m())),
-      returnsNormally,
-    );
-  });
+  test(
+    'el programador aprende cada ${LearningScheduler.batchSize} mensajes',
+    () async {
+      final calls = <String>[];
+      final sink = LearningScheduler((id) async => calls.add(id));
+      const last = LastMessage(
+        id: 'x',
+        senderId: 'ana',
+        type: MessageType.text,
+        preview: 'hola',
+      );
+      for (var i = 0; i < LearningScheduler.batchSize * 2 - 1; i++) {
+        sink.add(const MessageObserved('ana', chat: chat, lastMessage: last));
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(calls, ['c1']);
+      sink.add(const MessageObserved('ana', chat: chat, lastMessage: last));
+      expect(calls, ['c1', 'c1']);
+    },
+  );
 }

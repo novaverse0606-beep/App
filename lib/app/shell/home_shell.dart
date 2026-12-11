@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai_core/ai_core.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/chats/application/chat_providers.dart';
@@ -59,7 +60,9 @@ class HomeShell extends ConsumerWidget {
     ref
       ..watch(deliveryReceiptsProvider)
       // Notificaciones push mientras hay sesión.
-      ..watch(pushControllerProvider);
+      ..watch(pushControllerProvider)
+      // Aprendizaje del asistente (solo si el usuario lo activó).
+      ..watch(aiLearningObserverProvider);
     final unreadChats = ref.watch(unreadChatsCountProvider);
     final unreadActivity = ref.watch(unreadActivityCountProvider);
     final items = [

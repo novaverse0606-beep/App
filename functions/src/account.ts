@@ -66,6 +66,8 @@ export async function deleteUserData(uid: string): Promise<void> {
     firestore.recursiveDelete(userRef),
     firestore.recursiveDelete(firestore.doc(`notifications/${uid}`)),
     firestore.recursiveDelete(firestore.doc(`aiMemory/${uid}`)),
+    firestore.doc(`aiState/${uid}`).delete(),
+    firestore.doc(`aiUsage/${uid}`).delete(),
     firestore.doc(`presence/${uid}`).delete(),
     username ? firestore.doc(`usernames/${username}`).delete() : Promise.resolve(),
   ]);

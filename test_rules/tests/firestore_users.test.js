@@ -1,6 +1,6 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, deleteField } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } from 'firebase/firestore';
 import { createEnv, seed } from './helpers.js';
 
 let env;
@@ -131,10 +131,16 @@ describe('usuarios y usernames', () => {
     const beto = env.authenticatedContext('beto').firestore();
     const entry = { text: 'Prefiere café', kind: 'preference', embedding: [0.1], source: null,
       createdAt: serverTimestamp(), lastUsedAt: null };
-    await assertSucceeds(setDoc(doc(ana, 'aiMemory/ana/entries/m1'), entry));
+    // Solo las Functions crean recuerdos (con embeddings del servidor).
+    await assertFails(setDoc(doc(ana, 'aiMemory/ana/entries/m1'), entry));
+    await seed(env, (db) => setDoc(doc(db, 'aiMemory/ana/entries/m1'), entry));
+    await assertSucceeds(getDoc(doc(ana, 'aiMemory/ana/entries/m1')));
     await assertFails(getDoc(doc(beto, 'aiMemory/ana/entries/m1')));
-    await assertFails(setDoc(doc(beto, 'aiMemory/ana/entries/m2'), entry));
-    await assertFails(setDoc(doc(ana, 'aiMemory/ana/entries/m3'), { ...entry, kind: 'otro' }));
+    await assertFails(updateDoc(doc(ana, 'aiMemory/ana/entries/m1'), { text: 'otro' }));
+    await assertFails(deleteDoc(doc(beto, 'aiMemory/ana/entries/m1')));
+    await assertSucceeds(deleteDoc(doc(ana, 'aiMemory/ana/entries/m1')));
+    await assertFails(getDoc(doc(ana, 'aiState/ana')));
+    await assertFails(getDoc(doc(ana, 'aiUsage/ana')));
   });
 
   it('actividad: el cliente no puede crear notificaciones', async () => {

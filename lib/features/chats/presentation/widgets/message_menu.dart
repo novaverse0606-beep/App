@@ -13,6 +13,7 @@ enum MessageAction {
   pin,
   unpin,
   edit,
+  transcribe,
   delete,
 }
 
@@ -30,6 +31,7 @@ Future<MessageMenuChoice?> showMessageMenu(
   required bool pinned,
   required bool canPin,
   required bool canPost,
+  bool canTranscribe = false,
 }) {
   final text = message.text;
   final actions = <(MessageAction, String, IconData, bool)>[
@@ -46,6 +48,15 @@ Future<MessageMenuChoice?> showMessageMenu(
           : (MessageAction.pin, 'Fijar', Icons.push_pin_rounded, false),
     if (message.canEdit(myUid))
       (MessageAction.edit, 'Editar', Icons.edit_outlined, false),
+    if (canTranscribe &&
+        message.type == MessageType.voice &&
+        message.transcript?.status != TranscriptStatus.done)
+      (
+        MessageAction.transcribe,
+        'Transcribir',
+        Icons.subtitles_outlined,
+        false,
+      ),
     (MessageAction.delete, 'Eliminar', Icons.delete_outline_rounded, true),
   ];
   final mine = message.reactions[myUid];

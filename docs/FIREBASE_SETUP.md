@@ -62,14 +62,43 @@ gcloud firestore fields ttls update expiresAt --collection-group=stories --enabl
   `users/{uid}/devices`. Las Functions registran en los logs los
   dispositivos eliminados por FID inválido.
 
-## 6. Huella SHA (Android)
+## 6. Asistente de IA (AI_CORE)
+Es opcional: sin estos pasos la app funciona y el asistente responde
+«no disponible».
+
+1. **Clave de Anthropic** (Claude), guardada en Secret Manager — nunca en el código:
+```bash
+firebase functions:secrets:set ANTHROPIC_API_KEY
+```
+2. **APIs de Google Cloud** en el mismo proyecto (embeddings y transcripción):
+```bash
+gcloud services enable aiplatform.googleapis.com speech.googleapis.com --project=<ID_DEL_PROYECTO>
+```
+   La cuenta de servicio por defecto de las Functions necesita los roles
+   *Vertex AI User* y *Cloud Speech Client*.
+3. **Parámetros** (opcionales; `firebase deploy` los pregunta o se ponen en
+   `functions/.env.<ID_DEL_PROYECTO>`):
+   `AI_EMBEDDING_LOCATION` (por defecto `us-central1`), `AI_EMBEDDING_MODEL`
+   (`text-multilingual-embedding-002`), `AI_SPEECH_LOCATION` (`us`),
+   `AI_SPEECH_MODEL` (`chirp_3`), `AI_SPEECH_LANGUAGES` (`auto`).
+   **Verifícalos** en la consola de Google Cloud: el modelo y la región de
+   Speech-to-Text dependen de la disponibilidad de tu proyecto.
+4. **Costes:** cada pregunta y cada lote de aprendizaje es una llamada de pago a
+   Claude y a Vertex; cada transcripción, a Speech-to-Text. Los límites diarios
+   por usuario (60 preguntas, 30 aprendizajes, 40 transcripciones) acotan el
+   gasto; ajústalos en `functions/src/ai/core.ts`.
+5. **Emulador:** no hace falta nada; las Functions usan proveedores de prueba
+   deterministas. Si el emulador avisa de que no encuentra el secreto, crea
+   `functions/.secret.local` con `ANTHROPIC_API_KEY=dummy` (está en `.gitignore`).
+
+## 7. Huella SHA (Android)
 Para restablecer contraseña con enlaces y para producción, registra las huellas:
 ```bash
 cd android && ./gradlew signingReport
 ```
 Copia SHA-1 y SHA-256 en Configuración del proyecto → Tu app Android.
 
-## 7. Desarrollo local con emuladores (opcional)
+## 8. Desarrollo local con emuladores (opcional)
 ```bash
 firebase emulators:start
 ```

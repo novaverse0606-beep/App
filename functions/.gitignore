@@ -1,2 +1,4 @@
 node_modules/
 lib/
+# Secretos locales del emulador (firebase functions:secrets)
+.secret.local

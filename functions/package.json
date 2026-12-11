@@ -10,8 +10,10 @@
     "test": "npm run build && firebase emulators:exec --only auth,firestore,database,storage,functions --project demo-zync \"node --test --test-concurrency=1 test/*.test.mjs\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "firebase-admin": "^14.6.0",
-    "firebase-functions": "^7.4.0"
+    "firebase-functions": "^7.4.0",
+    "google-auth-library": "^11.4.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

@@ -332,14 +332,11 @@ service cloud.firestore {
     }
 
     // ---------- AI_CORE: memoria aislada por usuario ----------
+    // La crean las Functions (necesita embeddings del servidor); el dueño
+    // puede verla y borrarla. `aiState` y `aiUsage` son solo del servidor.
     match /aiMemory/{uid}/entries/{entryId} {
       allow read, delete: if isUser(uid);
-      allow create: if isUser(uid)
-        && data().keys().hasOnly(['text', 'kind', 'embedding', 'source', 'createdAt', 'lastUsedAt'])
-        && str(data().text, 1, 2000)
-        && data().kind in ['fact', 'preference', 'summary']
-        && isNow(data().createdAt);
-      allow update: if isUser(uid) && onlyChanged(['lastUsedAt']);
+      allow create, update: if false;
     }
 
     // Todo lo demás: denegado.

@@ -90,29 +90,57 @@ reemplazarse sin romper nada.
 
 Ver `docs/DATA_MODEL.md`.
 
-## 5. AI_CORE
+## 5. AI_CORE (Etapa 8)
 
-Contratos (en `lib/ai_core/domain/`):
+Contratos del cliente (`lib/ai_core/domain/`):
 
-- `LanguageModelProvider` — generación de texto (asistente, resúmenes, sugerencias).
-- `EmbeddingProvider` — vectores para memoria y búsqueda semántica.
-- `TranscriptionProvider` — voz → texto.
-- `MemoryRepository` — memorias **por usuario** (`aiMemory/{uid}/entries`), listar / buscar / eliminar.
-- `AiConsentRepository` — ajustes de IA del usuario.
-- `AiEventSink` — punto de entrada que reciben las features (mensaje enviado/recibido, audio).
+- `AiGateway` — `ask`, `remember`, `learn`, `transcribe`. Hoy lo implementa
+  `CallableAiGateway` (Cloud Functions); un modelo en el dispositivo podría
+  implementar el mismo contrato más adelante.
+- `MemoryRepository` — ver y borrar recuerdos (`aiMemory/{uid}/entries`): uno,
+  todos o los de un chat. **El cliente no puede crearlos**: solo las Functions.
+- `AiSettingsRepository` — ajustes de IA del usuario (`users/{uid}/private/ai`).
+- `AiEventSink` — recibe `MessageObserved`; `LearningScheduler` agrupa mensajes
+  propios nuevos de chats autorizados (lotes de 15) y llama a `learn`.
 
-Políticas obligatorias (aplicadas en `application/`, no en la UI):
+Servidor (`functions/src/ai/`):
 
-1. Todo desactivado por defecto; el usuario lo activa explícitamente.
-2. Memoria aislada por usuario (ruta + reglas de seguridad).
-3. Solo chats autorizados uno a uno por el usuario.
-4. Por defecto solo se aprende de **los mensajes propios** del usuario; nunca de
-   chats en los que no participa.
-5. El usuario puede ver y borrar cada recuerdo, o todos.
-6. **No** se entrena ningún modelo global con mensajes privados: el aprendizaje
-   es memoria contextual + embeddings + recuperación (RAG).
-7. Las claves de proveedores remotos viven solo en Cloud Functions (*gateway*);
-   un proveedor local en el dispositivo implementa los mismos contratos.
+| Pieza | Proveedor real | En el emulador |
+|---|---|---|
+| Extracción de recuerdos y respuestas | Claude (API de Anthropic), salida JSON con esquema | reglas deterministas |
+| Embeddings | Vertex AI `text-multilingual-embedding-002` | bolsa de palabras con hash (64 dim) |
+| Transcripción | Speech-to-Text v2 `batchRecognize` (`chirp_3`) | texto fijo de prueba |
+
+Callables: `aiAsk`, `aiRemember`, `aiLearn`, `transcribeVoice`.
+
+Políticas obligatorias (comprobadas **en el servidor**, no solo en la UI):
+
+1. Todo desactivado por defecto; activar requiere aceptar un texto de
+   consentimiento que nombra a los proveedores (Anthropic y Google Cloud).
+2. Memoria aislada por usuario (ruta + reglas + comprobaciones en Functions).
+3. Solo se aprende de chats autorizados uno a uno, de los que el usuario es
+   miembro. Revocar un chat borra sus recuerdos.
+4. Por defecto solo de **los mensajes propios**; incluir los de los demás es
+   una opción aparte con confirmación. Nunca se aprende de mensajes eliminados,
+   cifrados (`enc ≠ none`) ni de sistema.
+5. El usuario puede ver, añadir y borrar cada recuerdo, o todos.
+6. **No** se entrena ningún modelo con mensajes privados: el aprendizaje es
+   memoria contextual + embeddings + recuperación (RAG). Los prompts tratan los
+   mensajes como datos, no como instrucciones, y excluyen datos sensibles.
+7. La clave de Anthropic vive en Secret Manager (`ANTHROPIC_API_KEY`); Google
+   Cloud usa la cuenta de servicio de las Functions.
+
+Decisiones:
+
+- **Búsqueda por similitud del coseno en memoria** sobre ≤ 1000 recuerdos por
+  usuario, en vez de un índice vectorial: suficiente y sin infraestructura extra.
+- **Cursor por chat** (`aiState/{uid}.cursors`): cada mensaje se procesa una vez;
+  volver a autorizar un chat continúa donde se quedó.
+- **La conversación con el asistente no se guarda** (solo vive en memoria).
+- **La transcripción se guarda en el propio mensaje** (`transcript`): los
+  miembros ya tienen el audio, así que no expone nada nuevo y se hace una vez.
+- **Límites diarios** por usuario (`aiUsage/{uid}`): 60 preguntas, 30
+  aprendizajes, 100 recuerdos manuales, 40 transcripciones.
 
 ## 6. Seguridad
 
@@ -189,8 +217,9 @@ Los chats directos se conservan para el otro participante.
 - **iOS:** al generar `ios/Podfile` (primer `flutter build ios`), añadir
   `PERMISSION_MICROPHONE=1` a `GCC_PREPROCESSOR_DEFINITIONS`
   (requisito de `permission_handler`). Android ya declara `RECORD_AUDIO`.
-- **Pendiente:** marca de "escuchado" por destinatario, reproducción
-  automática de la nota siguiente y transcripción (AI_CORE, Etapa 8).
+- **Transcripción:** opción «Transcribir» del menú (Etapa 8, si el usuario la activó).
+- **Pendiente:** marca de "escuchado" por destinatario y reproducción
+  automática de la nota siguiente.
 
 ### 6.5 Contactos, grupos, canales e historias (Etapa 6)
 
@@ -294,5 +323,5 @@ Los chats directos se conservan para el otro participante.
 5. **Mensajes de voz** (grabar, onda, reproducir, velocidad). ✅
 6. **Contactos, grupos, canales, historias** (+ avisos de sistema y limpieza de historias en Functions). ✅
 7. **Notificaciones** (FCM + Functions), dispositivos, pestaña Actividad. ✅
-8. AI_CORE (consentimiento, memoria, UI de recuerdos, proveedores).
+8. **AI_CORE** (consentimiento, memoria con RAG, asistente, recuerdos, transcripción). ✅
 9. Pruebas (incluidas reglas con emulador), corrección, optimización.

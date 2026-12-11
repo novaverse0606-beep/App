@@ -76,7 +76,7 @@ Id de chat directo: `direct_<uidMenor>_<uidMayor>` (evita duplicados sin consult
 | `createdAt`, `editedAt?` | timestamp | |
 | `deletedForAll` | bool | borra contenido, conserva marcador |
 | `deletedFor` | string[] | "eliminar para mí" |
-| `transcript` | map? | `{ text, lang, status }` (AI_CORE) |
+| `transcript` | map? | `{ status: pending\|done\|failed, text?, lang? }` — solo lo escribe `transcribeVoice` |
 | `system` | map? | solo `type: system` (lo escribe `onChatUpdated`): `{ action, targets[], title? }` |
 
 ### `stories/{storyId}`
@@ -95,9 +95,16 @@ Solo lo escriben Functions; el cliente lee, cambia `read` y borra. IDs: `reactio
 ### `_emulatorPush/{id}` — solo en el emulador
 Registro de los push que se habrían enviado (las pruebas lo consultan).
 
-### `aiMemory/{uid}/entries/{id}` — AI_CORE, solo el dueño
-`text`, `kind: fact|preference|summary`, `embedding: vector`, `source: { chatId, messageIds[] }`,
-`createdAt`, `lastUsedAt`.
+### `aiMemory/{uid}/entries/{id}` — AI_CORE
+`text`, `kind: fact|preference`, `embedding: number[]`, `source: { chatId?, messageIds[] }`
+(sin `chatId` si lo añadió el usuario), `createdAt`, `lastUsedAt`.
+El dueño lee y borra; **solo las Functions crean o modifican** (máx. 1000 por usuario).
+
+### `aiState/{uid}` — solo servidor
+`cursors: { chatId: timestamp }` — último mensaje procesado por chat.
+
+### `aiUsage/{uid}` — solo servidor
+`{ day: "YYYY-MM-DD", ask, learn, remember, transcribe }` — límites diarios.
 
 ## Realtime Database
 `status/{uid}: { state: online|offline, lastChanged }` — solo el dueño escribe.

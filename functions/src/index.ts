@@ -8,3 +8,4 @@ export { onMessageCreated, onMessageUpdated } from './messages';
 export { onChatCreated, onChatUpdated } from './groups';
 export { onStoryDeleted, cleanupExpiredStories } from './stories';
 export { onContactAdded } from './notifications';
+export { aiAsk, aiLearn, aiRemember, transcribeVoice } from './ai/core';

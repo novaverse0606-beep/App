@@ -8,24 +8,13 @@ abstract interface class AiSettingsRepository {
   Future<Result<void>> save(String uid, AiSettings settings);
 }
 
-/// Memoria por usuario. Toda operación recibe el `uid` dueño; las reglas de
+/// Memoria por usuario. Los recuerdos los crean las Cloud Functions (que
+/// calculan los embeddings); el dueño los ve y los borra. Las reglas de
 /// seguridad impiden acceder a la memoria de otra persona.
 abstract interface class MemoryRepository {
+  static const maxEntries = 1000;
+
   Stream<List<MemoryEntry>> watchAll(String uid);
-
-  Future<Result<MemoryEntry>> add(
-    String uid, {
-    required String text,
-    required MemoryKind kind,
-    required List<double> embedding,
-    MemorySource? source,
-  });
-
-  Future<Result<List<ScoredMemory>>> searchSimilar(
-    String uid,
-    List<double> queryEmbedding, {
-    int limit = 8,
-  });
 
   Future<Result<void>> delete(String uid, String entryId);
 

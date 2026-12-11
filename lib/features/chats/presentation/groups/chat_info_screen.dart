@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../ai_core/presentation/ai_chat_permission_tile.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/errors/result.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -306,6 +307,7 @@ class _InfoViewState extends ConsumerState<_InfoView> {
                   onTap: () => _memberMenu(uid),
                 ),
             const SizedBox(height: AppSpacing.lg),
+            if (member && !_isChannel) AiChatPermissionTile(chatId: chat.id),
             if (member)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(

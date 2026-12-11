@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_labels.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/session.dart';
+import '../../../ai_core/ai_core.dart';
 import '../../notifications/application/notification_providers.dart';
 import '../../presence/application/presence_providers.dart';
 import '../../profile/application/profile_providers.dart';
@@ -283,6 +284,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       pinned: pinned,
       canPin: _canPin(chat, uid),
       canPost: chat.canPost(uid),
+      canTranscribe: ref.read(aiSettingsProvider).value?.canTranscribe ?? false,
     );
     if (choice == null || !mounted) return;
     if (choice.emoji case final emoji?) {
@@ -318,6 +320,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _run(controller.setPinned(m, pinned: false));
       case MessageAction.edit:
         controller.startEdit(m);
+      case MessageAction.transcribe:
+        final result = await ref
+            .read(aiGatewayProvider)
+            .transcribe(chatId: _chatId, messageId: m.id);
+        if (!mounted) return;
+        if (result case Err(:final failure)) context.showFailure(failure);
       case MessageAction.delete:
         final scope = await showDeleteDialog(
           context,

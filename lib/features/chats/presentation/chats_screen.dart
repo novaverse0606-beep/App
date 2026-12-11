@@ -30,6 +30,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         title: const Text('Chats'),
         actions: [
           IconButton(
+            tooltip: 'Asistente',
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: () => context.push(AppRoutes.assistant),
+          ),
+          IconButton(
             tooltip: 'Mensajes destacados',
             icon: const Icon(Icons.star_outline_rounded),
             onPressed: () => context.push(AppRoutes.starredMessages),

@@ -36,11 +36,11 @@ async function signUp(email) {
   return { uid: body.localId, idToken: body.idToken };
 }
 
-async function call(name, idToken) {
+async function call(name, idToken, data = {}) {
   const res = await fetch(`${FUNCTIONS}/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(idToken ? { authorization: `Bearer ${idToken}` } : {}) },
-    body: JSON.stringify({ data: {} }),
+    body: JSON.stringify({ data }),
   });
   return { status: res.status, body: await res.json() };
 }
@@ -357,5 +357,92 @@ describe('notificaciones', () => {
     assert.equal(isMuted({ muted: true, mutedUntil: null }), true);
     assert.equal(isMuted(undefined), false);
     assert.deepEqual(prefsFrom({ groups: false, x: 1 }), { messages: true, groups: false, activity: true, preview: true });
+  });
+});
+
+describe('AI_CORE', () => {
+  let ana, beto;
+  const chat = `ai${Date.now()}`;
+  const aiDoc = (extra = {}) => ({ enabled: true, learningEnabled: true, transcriptionEnabled: false,
+    authorizedChatIds: [chat], includeOthersMessages: false, updatedAt: Timestamp.now(), ...extra });
+  const entries = async (uid) => (await db.collection(`aiMemory/${uid}/entries`).get()).docs.map((d) => d.data());
+
+  before(async () => {
+    ana = await signUp(`aiana${Date.now()}@zync.test`);
+    beto = await signUp(`aibeto${Date.now()}@zync.test`);
+    await db.doc(`chats/${chat}`).set({ type: 'direct', members: [ana.uid, beto.uid], admins: [] });
+    const msgs = [
+      [ana.uid, 'Me gusta el café de especialidad', 'none'],
+      [beto.uid, 'Me gusta el fútbol', 'none'],
+      [ana.uid, 'Trabajo como diseñadora en Lima', 'none'],
+      [ana.uid, 'Me encanta un secreto cifrado', 'signal'],
+      [ana.uid, 'ok', 'none'],
+    ];
+    for (const [i, [sender, text, enc]] of msgs.entries()) {
+      await db.doc(`chats/${chat}/messages/m${i}`).set({ senderId: sender, type: 'text', text, enc,
+        deletedForAll: false, deletedFor: [], createdAt: Timestamp.fromMillis(Date.now() - (10 - i) * 1000) });
+    }
+  });
+
+  it('exige sesión y consentimiento', async () => {
+    assert.equal((await call('aiAsk', null, { question: 'hola' })).status, 401);
+    const r = await call('aiAsk', ana.idToken, { question: 'hola' });
+    assert.equal(r.body.error.status, 'FAILED_PRECONDITION');
+  });
+
+  it('aprende solo de mensajes propios, sin cifrar, de chats autorizados', async () => {
+    await db.doc(`users/${ana.uid}/private/ai`).set(aiDoc());
+    const r = await call('aiLearn', ana.idToken, { chatId: chat });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.result.added, 2);
+    const texts = (await entries(ana.uid)).map((e) => e.text).sort();
+    assert.deepEqual(texts, ['El usuario dijo: Me gusta el café de especialidad', 'El usuario dijo: Trabajo como diseñadora en Lima']);
+    const entry = (await entries(ana.uid))[0];
+    assert.equal(entry.source.chatId, chat);
+    assert.ok(Array.isArray(entry.embedding) && entry.embedding.length > 0);
+    // El cursor evita reprocesar.
+    assert.equal((await call('aiLearn', ana.idToken, { chatId: chat })).body.result.processed, 0);
+    // Chat no autorizado o ajeno.
+    const other = await call('aiLearn', ana.idToken, { chatId: 'otro' });
+    assert.equal(other.body.error.status, 'PERMISSION_DENIED');
+    // Beto no activó nada: no se aprende de su lado.
+    assert.equal((await call('aiLearn', beto.idToken, { chatId: chat })).body.error.status, 'FAILED_PRECONDITION');
+  });
+
+  it('responde con los recuerdos relevantes y permite añadir uno', async () => {
+    const added = await call('aiRemember', ana.idToken, { text: 'Prefiero las reuniones por la mañana' });
+    assert.equal(added.body.result.added, 1);
+    const r = await call('aiAsk', ana.idToken, { question: '¿Qué café me gusta?', history: [{ role: 'user', content: 'hola' }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.result.answer, /café de especialidad/);
+    assert.ok(r.body.result.memoryIds.length >= 1);
+    const used = await db.doc(`aiMemory/${ana.uid}/entries/${r.body.result.memoryIds[0]}`).get();
+    assert.ok(used.get('lastUsedAt'));
+    assert.equal((await call('aiRemember', ana.idToken, { text: 'x' })).body.error.status, 'INVALID_ARGUMENT');
+  });
+
+  it('transcribe notas de voz con la transcripción activada', async () => {
+    await db.doc(`chats/${chat}/messages/v1`).set({ senderId: beto.uid, type: 'voice', text: null, enc: 'none',
+      deletedForAll: false, deletedFor: [], createdAt: Timestamp.now(),
+      attachment: { storagePath: `chats/${chat}/voice/v1.m4a`, durationMs: 4000 } });
+    const off = await call('transcribeVoice', ana.idToken, { chatId: chat, messageId: 'v1' });
+    assert.equal(off.body.error.status, 'FAILED_PRECONDITION');
+    await db.doc(`users/${ana.uid}/private/ai`).set(aiDoc({ transcriptionEnabled: true }));
+    const r = await call('transcribeVoice', ana.idToken, { chatId: chat, messageId: 'v1' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.result.status, 'done');
+    const t = (await db.doc(`chats/${chat}/messages/v1`).get()).get('transcript');
+    assert.equal(t.status, 'done');
+    assert.equal(t.text, 'Transcripción de prueba de v1.m4a');
+  });
+
+  it('política y similitud (funciones puras)', async () => {
+    const { cosine, learnableText, settingsFrom } = await import('../lib/ai/core.js');
+    assert.equal(cosine([1, 0], [1, 0]), 1);
+    assert.equal(cosine([1, 0], [0, 1]), 0);
+    const s = settingsFrom({ enabled: true, includeOthersMessages: false });
+    assert.equal(learnableText({ senderId: 'b', type: 'text', text: 'hola amigo' }, 'a', s), null);
+    assert.equal(learnableText({ senderId: 'a', type: 'text', text: 'hola amigo', deletedFor: ['a'] }, 'a', s), null);
+    assert.equal(learnableText({ senderId: 'a', type: 'voice', transcript: { status: 'done', text: 'audio' } }, 'a', s), 'audio');
   });
 });
