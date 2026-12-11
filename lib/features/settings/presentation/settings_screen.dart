@@ -8,6 +8,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/application/session.dart';
+import '../../notifications/application/push_controller.dart';
+import '../../notifications/domain/notification_settings.dart';
 import '../application/settings_providers.dart';
 import '../domain/privacy_settings.dart';
 import 'delete_account_dialog.dart';
@@ -52,6 +54,18 @@ class SettingsScreen extends ConsumerWidget {
                 : LastSeenVisibility.nobody,
           ),
         );
+    if (!context.mounted) return;
+    if (result case Err(:final failure)) context.showFailure(failure);
+  }
+
+  Future<void> _saveNotifications(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationSettings next,
+  ) async {
+    final result = await ref
+        .read(settingsRepositoryProvider)
+        .saveNotifications(ref.read(currentUidProvider), next);
     if (!context.mounted) return;
     if (result case Err(:final failure)) context.showFailure(failure);
   }
@@ -122,6 +136,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
             },
+            const SectionHeader('Notificaciones'),
+            ..._notificationTiles(context, ref),
             const SectionHeader('Información'),
             ListTile(
               leading: const Icon(Icons.description_outlined),
@@ -172,5 +188,76 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _notificationTiles(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notificationSettingsProvider);
+    final permission = ref.watch(pushControllerProvider)?.permissionGranted;
+    return switch (settings) {
+      AsyncData(:final value) => [
+        if (permission == false)
+          const ListTile(
+            leading: Icon(
+              Icons.notifications_off_outlined,
+              color: AppColors.danger,
+            ),
+            title: Text('Notificaciones desactivadas en el sistema'),
+            subtitle: Text(
+              'Actívalas en los ajustes del teléfono para recibir avisos.',
+            ),
+          ),
+        SwitchListTile(
+          secondary: const Icon(Icons.chat_bubble_outline_rounded),
+          title: const Text('Mensajes'),
+          subtitle: const Text('Chats individuales'),
+          value: value.messages,
+          onChanged: (v) =>
+              _saveNotifications(context, ref, value.copyWith(messages: v)),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.groups_outlined),
+          title: const Text('Grupos y canales'),
+          value: value.groups,
+          onChanged: (v) =>
+              _saveNotifications(context, ref, value.copyWith(groups: v)),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.favorite_outline_rounded),
+          title: const Text('Actividad'),
+          subtitle: const Text('Reacciones, respuestas y contactos nuevos'),
+          value: value.activity,
+          onChanged: (v) =>
+              _saveNotifications(context, ref, value.copyWith(activity: v)),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.short_text_rounded),
+          title: const Text('Mostrar vista previa'),
+          subtitle: Text(
+            value.preview
+                ? 'Se ve el texto del mensaje'
+                : 'Solo "Nuevo mensaje"',
+          ),
+          value: value.preview,
+          onChanged: (v) =>
+              _saveNotifications(context, ref, value.copyWith(preview: v)),
+        ),
+      ],
+      AsyncError() => const [
+        ListTile(
+          leading: Icon(Icons.error_outline_rounded, color: AppColors.danger),
+          title: Text('No se pudieron cargar las notificaciones'),
+        ),
+      ],
+      _ => const [
+        ListTile(
+          leading: Icon(Icons.notifications_outlined),
+          title: Text('Notificaciones'),
+          trailing: SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ],
+    };
   }
 }

@@ -84,11 +84,22 @@ void main() {
     await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     expect(find.text('ana@zync.app'), findsOneWidget);
+    // Este dispositivo quedó registrado para recibir push.
+    final device = backend.db.doc('users/$uid/devices/device-1');
+    expect((await device.get()).data()!['fid'], 'fid-1');
+    await tester.scrollUntilVisible(
+      find.text('Cerrar sesión'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tapText(tester, 'Cerrar sesión');
     await tapText(tester, 'Cerrar sesión'); // confirmar en el diálogo
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(backend.auth.currentUser, isNull);
     expect(backend.presence.events, contains('offline:$uid'));
+    // Y se dio de baja al cerrar sesión.
+    expect((await device.get()).exists, isFalse);
+    expect(backend.push.calls, contains('unregister'));
   });
 
   testWidgets('registro con username ocupado no crea la cuenta', (
@@ -165,7 +176,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     final settings = (await backend.db.doc('users/u1/private/settings').get())
         .data()!;

@@ -231,6 +231,59 @@ Los chats directos se conservan para el otro participante.
   activar la política TTL de Firestore sobre `expiresAt` (ver
   `FIREBASE_SETUP.md`).
 
+### 6.6 Notificaciones y Actividad (Etapa 7)
+
+- **Registro del dispositivo** (`features/notifications`): al haber sesión,
+  `PushController` (lo mantiene vivo `HomeShell`) pide permiso
+  (Android 13+ `POST_NOTIFICATIONS`; iOS alerta/sonido/insignia), llama a
+  `FirebaseMessaging.register()` y guarda el **FID** (Firebase Installation
+  ID) que emite `onRegistered` en `users/{uid}/devices/{deviceId}`.
+  *Decisión:* firebase_messaging 17 marcó `getToken`/`onTokenRefresh` como
+  obsoletos; FCM ahora envía directamente al FID (`fid` en el Admin SDK 14),
+  así que se usa ese modelo desde el principio. `deviceId` es un UUID
+  aleatorio guardado en `shared_preferences` (no identifica el hardware); si
+  FCM rota el FID se actualiza el mismo documento.
+- **Cerrar sesión:** antes de `signOut` se borra el documento del dispositivo
+  y se llama a `unregister()` (después las reglas ya no permitirían
+  borrarlo). Eliminar la cuenta borra `devices` y `notifications` en la
+  Function `deleteAccount`.
+- **Primer plano:** el sistema no muestra los push con la app abierta; los
+  muestra `FlutterLocalNotifier` en el canal `messages`, **salvo** los del
+  chat que está en pantalla (`OpenChats`, que actualiza `ChatScreen`).
+- **Segundo plano / cerrada:** el sistema muestra la notificación (canal,
+  icono y color por defecto declarados en `AndroidManifest.xml`) y el
+  manejador `firebaseMessagingBackgroundHandler` (isolate aparte) marca el
+  mensaje como **entregado** (doble check gris), lo que antes solo ocurría
+  con la app abierta.
+- **Al tocar:** chat → la conversación; contacto nuevo → su perfil; resto →
+  pestaña Actividad. Funciona también si la notificación abrió la app.
+- **Servidor** (`functions/src/notifications.ts`): `sendPush` lee los
+  dispositivos de cada destinatario, respeta sus preferencias
+  (`private/settings.notifications`) y los chats silenciados
+  (`chatSettings` `muted`/`mutedUntil`), envía con `sendEach` en lotes de 500
+  y borra los dispositivos cuyo FID ya no existe. Una notificación por chat
+  (`tag` en Android, `threadId` en iOS). Sin vista previa (o con `enc` ≠
+  `none`) el texto es "Nuevo mensaje": el servidor nunca necesita el
+  contenido si llega el cifrado de extremo a extremo.
+  *En el emulador* no se llama a FCM: cada envío queda en `_emulatorPush`
+  (solo Admin SDK) y así lo comprueban las pruebas.
+- **Disparadores:** mensaje nuevo → push a los demás miembros (título "Ana",
+  "Ana · Equipo" o el nombre del canal); respuesta a historia → elemento
+  `story_reply` para el autor; reacción → elemento `reaction` + push (quitar
+  la reacción borra el elemento); alta en grupo → `group_added` + push;
+  `users/{uid}/contacts/{c}` creado → `contact_added` + push a `c`.
+- **Actividad** (`notifications/{uid}/items`): solo la escriben Functions; el
+  cliente lee, marca `read` y borra. Pestaña con secciones Nuevas/Anteriores,
+  insignia con los no leídos, tocar abre el destino y lo marca como leído,
+  "marcar todo como leído" y deslizar para borrar. IDs deterministas
+  (`reaction_{msg}_{uid}`, `group_added_{chat}`…) para no duplicar.
+- **Ajustes → Notificaciones:** Mensajes, Grupos y canales, Actividad,
+  Mostrar vista previa (las reglas validan las 4 claves booleanas). Si el
+  sistema denegó el permiso se avisa en esa sección.
+- *Coste:* en canales grandes cada mensaje lee preferencias, silencio y
+  dispositivos de cada suscriptor (en lotes de 100). Si crece, pasar a temas
+  de FCM por canal (Etapa 9).
+
 ## 7. Plan por etapas
 
 1. **Arquitectura** — proyecto, dependencias, capas, contratos, modelo de datos, docs. ✅
@@ -240,6 +293,6 @@ Los chats directos se conservan para el otro participante.
 4. **Mensajería en tiempo real** (+ reglas de chats/mensajes, Storage, Functions de no leídos). ✅
 5. **Mensajes de voz** (grabar, onda, reproducir, velocidad). ✅
 6. **Contactos, grupos, canales, historias** (+ avisos de sistema y limpieza de historias en Functions). ✅
-7. Notificaciones (FCM + Functions), presencia, dispositivos.
+7. **Notificaciones** (FCM + Functions), dispositivos, pestaña Actividad. ✅
 8. AI_CORE (consentimiento, memoria, UI de recuerdos, proveedores).
 9. Pruebas (incluidas reglas con emulador), corrección, optimización.

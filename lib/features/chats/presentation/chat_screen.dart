@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_labels.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/session.dart';
+import '../../notifications/application/notification_providers.dart';
 import '../../presence/application/presence_providers.dart';
 import '../../profile/application/profile_providers.dart';
 import '../application/chat_controller.dart';
@@ -41,6 +42,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scroll = ScrollController();
   late final AppLifecycleListener _lifecycle;
+  late final OpenChats _openChats;
   bool _showJump = false;
   int _requestedWindow = 0;
 
@@ -51,10 +53,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.initState();
     _scroll.addListener(_onScroll);
     _lifecycle = AppLifecycleListener(onResume: _markRead);
+    // Sin notificaciones locales de este chat mientras está abierto.
+    _openChats = ref.read(openChatsProvider)..opened(_chatId);
   }
 
   @override
   void dispose() {
+    _openChats.closed(_chatId);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();

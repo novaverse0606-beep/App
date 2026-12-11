@@ -90,6 +90,27 @@ describe('usuarios y usernames', () => {
     await assertFails(setDoc(doc(beto, 'users/ana/private/settings'), { privacy: {} }));
   });
 
+  it('ajustes de notificaciones validados', async () => {
+    const ana = env.authenticatedContext('ana').firestore();
+    const ok = { messages: true, groups: false, activity: true, preview: false };
+    await assertSucceeds(setDoc(doc(ana, 'users/ana/private/settings'), { notifications: ok }));
+    await assertFails(setDoc(doc(ana, 'users/ana/private/settings'), { notifications: { ...ok, preview: 'no' } }));
+    await assertFails(setDoc(doc(ana, 'users/ana/private/settings'), { notifications: { ...ok, spam: true } }));
+  });
+
+  it('dispositivos: solo el dueño, con FID', async () => {
+    const ana = env.authenticatedContext('ana').firestore();
+    const beto = env.authenticatedContext('beto').firestore();
+    const device = { platform: 'android', model: 'Android 15', fid: 'fid-abc', appVersion: '0.1.0+1',
+      createdAt: serverTimestamp(), lastActiveAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(ana, 'users/ana/devices/d1'), device));
+    await assertSucceeds(updateDoc(doc(ana, 'users/ana/devices/d1'), { fid: 'fid-new', lastActiveAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(ana, 'users/ana/devices/d2'), { ...device, fid: '' }));
+    await assertFails(setDoc(doc(ana, 'users/ana/devices/d3'), { ...device, fcmToken: 'x' }));
+    await assertFails(setDoc(doc(beto, 'users/ana/devices/d4'), device));
+    await assertFails(getDoc(doc(beto, 'users/ana/devices/d1')));
+  });
+
   it('ajustes de IA validados', async () => {
     const ana = env.authenticatedContext('ana').firestore();
     const ok = { enabled: true, learningEnabled: false, transcriptionEnabled: false,
@@ -122,5 +143,6 @@ describe('usuarios y usernames', () => {
     await seed(env, (db) => setDoc(doc(db, 'notifications/ana/items/n1'), { read: false, type: 'reaction' }));
     await assertSucceeds(updateDoc(doc(ana, 'notifications/ana/items/n1'), { read: true }));
     await assertFails(updateDoc(doc(ana, 'notifications/ana/items/n1'), { type: deleteField() }));
+    await assertFails(getDoc(doc(env.authenticatedContext('beto').firestore(), 'notifications/ana/items/n1')));
   });
 });

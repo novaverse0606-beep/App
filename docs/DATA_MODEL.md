@@ -23,7 +23,8 @@ Creado/borrado en la **misma transacción** que el perfil. Reglas: solo el dueñ
 
 ### `users/{uid}/private/settings` — solo el dueño
 `privacy: { lastSeen: everyone|nobody }` (con `nobody` tampoco se publica "en línea"),
-`notifications: {...}`.
+`notifications: { messages, groups, activity, preview }` (booleanos, por defecto `true`;
+los respeta `sendPush`).
 
 ### `users/{uid}/private/presence` — solo lectura del dueño
 Último estado en bruto `{ state, lastChanged }`; lo escribe `mirrorPresence` para
@@ -36,7 +37,9 @@ recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 ### `users/{uid}/contacts/{contactUid}` — `{ addedAt, alias? }`
 ### `users/{uid}/chatSettings/{chatId}` — `{ muted, mutedUntil?, archived, pinned, pinnedAt? }`
 ### `users/{uid}/starred/{messageId}` — `{ chatId, starredAt }` (mensajes destacados)
-### `users/{uid}/devices/{deviceId}` — `{ platform, model, fcmToken, createdAt, lastActiveAt }`
+### `users/{uid}/devices/{deviceId}` — `{ platform, model, appVersion, fid, createdAt, lastActiveAt }`
+`deviceId`: UUID de la instalación. `fid`: Firebase Installation ID, destino de los push
+(las Functions borran el documento si FCM lo da por no registrado).
 
 ### `chats/{chatId}`
 | Campo | Tipo | Notas |
@@ -84,8 +87,13 @@ Id de chat directo: `direct_<uidMenor>_<uidMayor>` (evita duplicados sin consult
 envían como mensaje en el chat directo con `replyTo.storyId`.
 
 ### `notifications/{uid}/items/{id}` — feed de "Actividad"
-`type: reaction|mention|story_reply|group_added|contact_added`, `actorId`,
-`chatId?`, `storyId?`, `createdAt`, `read`.
+`type: reaction|story_reply|group_added|contact_added`, `actorId`, `chatId?`, `messageId?`,
+`storyId?`, `emoji?`, `preview?`, `title?` (nombre del grupo), `createdAt`, `read`.
+Solo lo escriben Functions; el cliente lee, cambia `read` y borra. IDs: `reaction_{msg}_{uid}`,
+`story_reply_{msg}`, `group_added_{chat}`, `contact_added_{uid}`.
+
+### `_emulatorPush/{id}` — solo en el emulador
+Registro de los push que se habrían enviado (las pruebas lo consultan).
 
 ### `aiMemory/{uid}/entries/{id}` — AI_CORE, solo el dueño
 `text`, `kind: fact|preference|summary`, `embedding: vector`, `source: { chatId, messageIds[] }`,

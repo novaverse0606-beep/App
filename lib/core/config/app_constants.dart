@@ -18,4 +18,8 @@ abstract final class AppLimits {
 
 abstract final class AppStrings {
   static const appName = 'Zync';
+
+  /// Debe coincidir con `version` de pubspec.yaml (se guarda con cada
+  /// dispositivo para diagnosticar problemas de notificaciones).
+  static const appVersion = '0.1.0+1';
 }

@@ -2,6 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 
 import { db } from './admin';
+import { notifyAddedToGroup } from './notifications';
 
 /** Mismas acciones que `SystemAction` en Dart. */
 export type SystemAction =
@@ -147,6 +148,9 @@ export const onChatCreated = onDocumentCreated('chats/{chatId}', async (event) =
   await writeEvents(event.params.chatId, chat.type === 'channel', [
     { action: 'created', actor: chat.createdBy, targets: [], title: chat.title ?? undefined },
   ]);
+  if (chat.type === 'group') {
+    await notifyAddedToGroup(event.params.chatId, chat.title, chat.createdBy, chat.members ?? []);
+  }
 });
 
 /**
@@ -159,4 +163,9 @@ export const onChatUpdated = onDocumentUpdated('chats/{chatId}', async (event) =
   const after = event.data?.after.data() as ChatData | undefined;
   if (!before || !after) return;
   await writeEvents(event.params.chatId, after.type === 'channel', diffChat(before, after));
+  // En los canales cada uno se une solo: no hay a quién avisar.
+  if (after.type === 'group' && after.updatedBy) {
+    const added = (after.members ?? []).filter((u) => !(before.members ?? []).includes(u));
+    await notifyAddedToGroup(event.params.chatId, after.title, after.updatedBy, added);
+  }
 });

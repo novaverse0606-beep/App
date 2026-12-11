@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/errors/result.dart';
+import '../../notifications/application/notification_providers.dart';
 import '../../presence/application/presence_providers.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../profile/domain/app_user.dart';
@@ -63,6 +64,8 @@ class AuthController extends Notifier<bool> {
   Future<Result<void>> signOut() => _run(() async {
     final session = ref.read(sessionProvider);
     if (session case SessionReady(:final user)) {
+      // Antes de cerrar sesión: después las reglas ya no dejan borrarlo.
+      await ref.read(deviceRegistrarProvider).unregister(user.uid);
       await ref
           .read(presenceRepositoryProvider)
           .goOffline(user.uid)

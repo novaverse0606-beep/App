@@ -6,6 +6,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/chats/application/chat_providers.dart';
 import '../../features/chats/application/delivery_receipts.dart';
+import '../../features/notifications/application/notification_providers.dart';
+import '../../features/notifications/application/push_controller.dart';
 import '../../shared/widgets/widgets.dart';
 
 /// Pantalla principal (Home): las 5 secciones con navegación inferior en
@@ -43,6 +45,8 @@ class HomeShell extends ConsumerWidget {
     ),
   ];
 
+  static const activityIndex = 3;
+
   /// Tocar la pestaña activa vuelve a su pantalla raíz.
   void _select(int index) => navigationShell.goBranch(
     index,
@@ -52,11 +56,19 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Confirma la entrega de mensajes mientras la app está abierta.
-    ref.watch(deliveryReceiptsProvider);
+    ref
+      ..watch(deliveryReceiptsProvider)
+      // Notificaciones push mientras hay sesión.
+      ..watch(pushControllerProvider);
     final unreadChats = ref.watch(unreadChatsCountProvider);
+    final unreadActivity = ref.watch(unreadActivityCountProvider);
     final items = [
       for (final (i, d) in destinations.indexed)
-        i == 0 ? d.withBadge(unreadChats) : d,
+        switch (i) {
+          0 => d.withBadge(unreadChats),
+          activityIndex => d.withBadge(unreadActivity),
+          _ => d,
+        },
     ];
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
     if (wide) {

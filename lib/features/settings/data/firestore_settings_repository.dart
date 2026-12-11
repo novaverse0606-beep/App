@@ -4,6 +4,7 @@ import '../../../core/errors/result.dart';
 import '../../../core/firebase/firebase_error_mapper.dart';
 import '../../../core/firebase/firestore_converters.dart';
 import '../../../core/firebase/firestore_paths.dart';
+import '../../notifications/domain/notification_settings.dart';
 import '../domain/privacy_settings.dart';
 
 class FirestoreSettingsRepository implements SettingsRepository {
@@ -35,4 +36,28 @@ class FirestoreSettingsRepository implements SettingsRepository {
         }, SetOptions(merge: true)),
         mapError: mapFirebaseError,
       );
+
+  @override
+  Stream<NotificationSettings> watchNotifications(String uid) =>
+      _doc(uid).snapshots().map((s) {
+        final n = FirestoreRead.map(s.data()?['notifications']);
+        const d = NotificationSettings.defaults;
+        return NotificationSettings(
+          messages: FirestoreRead.boolean(n['messages'], d.messages),
+          groups: FirestoreRead.boolean(n['groups'], d.groups),
+          activity: FirestoreRead.boolean(n['activity'], d.activity),
+          preview: FirestoreRead.boolean(n['preview'], d.preview),
+        );
+      });
+
+  @override
+  Future<Result<void>> saveNotifications(
+    String uid,
+    NotificationSettings settings,
+  ) => guard(
+    () =>
+        _doc(uid)
+            .set({'notifications': settings.toMap()}, SetOptions(merge: true)),
+    mapError: mapFirebaseError,
+  );
 }

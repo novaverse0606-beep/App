@@ -11,6 +11,8 @@ import 'package:zync/core/errors/result.dart';
 import 'package:zync/core/firebase/firebase_providers.dart';
 import 'package:zync/features/auth/application/session.dart';
 import 'package:zync/features/media/domain/media_repository.dart';
+import 'package:zync/features/notifications/application/notification_providers.dart';
+import 'package:zync/features/notifications/domain/push_messaging.dart';
 import 'package:zync/features/presence/application/presence_providers.dart';
 import 'package:zync/features/presence/domain/presence_repository.dart';
 import 'package:zync/features/presence/domain/user_presence.dart';
@@ -174,6 +176,64 @@ class FakeAudioEngine implements AudioEngine {
   Future<void> dispose() async => calls.add('dispose');
 }
 
+/// FCM simulado: [register] emite [fid] por [onRegistered].
+class FakePushMessaging implements PushMessaging {
+  final foreground = StreamController<PushMessage>.broadcast();
+  final opened = StreamController<PushMessage>.broadcast();
+  final registered = StreamController<String>.broadcast();
+  final calls = <String>[];
+  bool grant = true;
+  String fid = 'fid-1';
+  PushMessage? initial;
+
+  @override
+  Future<bool> requestPermission() async {
+    calls.add('permission');
+    return grant;
+  }
+
+  @override
+  Future<void> register() async {
+    calls.add('register');
+    registered.add(fid);
+  }
+
+  @override
+  Future<void> unregister() async => calls.add('unregister');
+
+  @override
+  Stream<String> get onRegistered => registered.stream;
+
+  @override
+  Stream<PushMessage> get onForegroundMessage => foreground.stream;
+
+  @override
+  Stream<PushMessage> get onMessageOpened => opened.stream;
+
+  @override
+  Future<PushMessage?> initialMessage() async => initial;
+}
+
+class FakeLocalNotifier implements LocalNotifier {
+  final shown = <PushMessage>[];
+  void Function(PushMessage)? onTap;
+
+  @override
+  Future<void> init(void Function(PushMessage message) onTap) async =>
+      this.onTap = onTap;
+
+  @override
+  Future<void> show(PushMessage message) async => shown.add(message);
+
+  @override
+  Future<PushMessage?> launchMessage() async => null;
+}
+
+class FakeDeviceIdentity implements DeviceIdentity {
+  @override
+  Future<String> deviceId() async => 'device-1';
+}
+
 /// Reloj controlable.
 class FakeClock {
   DateTime now = DateTime(2026, 12, 10, 12);
@@ -196,6 +256,8 @@ class TestBackend {
   final mic = FakeMicPermission();
   final engine = FakeAudioEngine();
   final clock = FakeClock();
+  final push = FakePushMessaging();
+  final notifier = FakeLocalNotifier();
 
   List<Override> get overrides => [
     firebaseAuthProvider.overrideWithValue(auth),
@@ -211,6 +273,9 @@ class TestBackend {
     micPermissionProvider.overrideWithValue(mic),
     audioEngineFactoryProvider.overrideWithValue(() => engine),
     clockProvider.overrideWithValue(() => clock.now),
+    pushMessagingProvider.overrideWithValue(push),
+    localNotifierProvider.overrideWithValue(notifier),
+    deviceIdentityProvider.overrideWithValue(FakeDeviceIdentity()),
   ];
 
   /// Usuario con sesión y perfil completo.

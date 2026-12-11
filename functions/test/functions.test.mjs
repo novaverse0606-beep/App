@@ -245,3 +245,117 @@ describe('historias', () => {
     assert.equal((await db.doc(`stories/${fresh}`).get()).exists, true);
   });
 });
+
+describe('notificaciones', () => {
+  const sfx = Date.now();
+  const ana = `na${sfx}`;
+  const beto = `nb${sfx}`;
+  const carla = `nc${sfx}`;
+  const pushesTo = async (uid) =>
+    (await db.collection('_emulatorPush').where('uid', '==', uid).get()).docs.map((d) => d.data());
+  const items = async (uid) =>
+    Object.fromEntries((await db.collection(`notifications/${uid}/items`).get()).docs.map((d) => [d.id, d.data()]));
+
+  before(async () => {
+    for (const [uid, name] of [[ana, 'Ana'], [beto, 'Beto'], [carla, 'Carla']]) {
+      await db.doc(`users/${uid}`).set({ username: uid, displayName: name });
+      await db.doc(`users/${uid}/devices/d1`).set({ platform: 'android', fid: `fid-${uid}` });
+    }
+    // Carla no quiere vista previa.
+    await db.doc(`users/${carla}/private/settings`).set({ notifications: { preview: false } });
+  });
+
+  it('push de mensaje directo con vista previa y respeta silenciados', async () => {
+    const chat = `nd${sfx}`;
+    await db.doc(`chats/${chat}`).set({ type: 'direct', members: [ana, beto], admins: [] });
+    await db.doc(`chats/${chat}/messages/m1`).set({ senderId: ana, type: 'text', text: 'Hola Beto', enc: 'none' });
+    await eventually(async () => {
+      const p = (await pushesTo(beto)).filter((x) => x.data.chatId === chat);
+      assert.equal(p.length, 1);
+      assert.equal(p[0].title, 'Ana');
+      assert.equal(p[0].body, 'Hola Beto');
+      assert.deepEqual(p[0].data, { type: 'message', chatId: chat, messageId: 'm1', actorId: ana });
+      assert.equal(p[0].fid, `fid-${beto}`);
+    });
+    // Ana no recibe su propio mensaje.
+    assert.equal((await pushesTo(ana)).filter((x) => x.data.chatId === chat).length, 0);
+
+    // Beto silencia el chat: ya no recibe push (sí suma no leídos).
+    await db.doc(`users/${beto}/chatSettings/${chat}`).set({ muted: true, mutedUntil: null });
+    await db.doc(`chats/${chat}/messages/m2`).set({ senderId: ana, type: 'text', text: '¿Hola?', enc: 'none' });
+    await eventually(async () => assert.equal((await db.doc(`chats/${chat}`).get()).get(`unread.${beto}`), 2));
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.equal((await pushesTo(beto)).filter((x) => x.data.chatId === chat).length, 1);
+  });
+
+  it('grupo: título con remitente, sin vista previa si se desactivó y aviso de alta', async () => {
+    const chat = `ng${sfx}`;
+    await db.doc(`chats/${chat}`).set({ type: 'group', title: 'Equipo', members: [ana, beto, carla], admins: [ana],
+      createdBy: ana, updatedBy: ana, createdAt: Timestamp.now() });
+    await eventually(async () => {
+      assert.equal((await items(beto))[`group_added_${chat}`]?.type, 'group_added');
+      assert.equal((await items(carla))[`group_added_${chat}`]?.title, 'Equipo');
+      assert.equal((await items(ana))[`group_added_${chat}`], undefined);
+    });
+    await db.doc(`chats/${chat}/messages/g1`).set({ senderId: beto, type: 'text', text: 'Reunión a las 5', enc: 'none' });
+    await eventually(async () => {
+      const toAna = (await pushesTo(ana)).filter((x) => x.data.type === 'message' && x.data.chatId === chat);
+      const toCarla = (await pushesTo(carla)).filter((x) => x.data.type === 'message' && x.data.chatId === chat);
+      assert.equal(toAna[0]?.title, 'Beto · Equipo');
+      assert.equal(toAna[0]?.body, 'Reunión a las 5');
+      assert.equal(toCarla[0]?.body, 'Nuevo mensaje');
+    });
+  });
+
+  it('reacciones y respuestas a historias van a Actividad', async () => {
+    const chat = `nr${sfx}`;
+    await db.doc(`chats/${chat}`).set({ type: 'direct', members: [ana, beto], admins: [] });
+    await db.doc(`chats/${chat}/messages/r1`).set({ senderId: ana, type: 'text', text: 'Foto nueva', enc: 'none', reactions: {} });
+    await db.doc(`chats/${chat}/messages/r1`).update({ [`reactions.${beto}`]: '🔥' });
+    const id = `reaction_r1_${beto}`;
+    await eventually(async () => {
+      const item = (await items(ana))[id];
+      assert.equal(item?.emoji, '🔥');
+      assert.equal(item?.preview, 'Foto nueva');
+      assert.equal(item?.read, false);
+      const p = (await pushesTo(ana)).filter((x) => x.data.type === 'reaction' && x.data.chatId === chat);
+      assert.equal(p[0]?.body, 'Beto reaccionó 🔥 a tu mensaje: Foto nueva');
+    });
+    // Quitar la reacción borra el aviso.
+    await db.doc(`chats/${chat}/messages/r1`).update({ reactions: {} });
+    await eventually(async () => assert.equal((await items(ana))[id], undefined));
+
+    // Beto responde a una historia de Ana.
+    await db.doc(`chats/${chat}/messages/s1`).set({ senderId: beto, type: 'text', text: '¡Qué lugar!', enc: 'none',
+      replyTo: { messageId: 'st1', senderId: ana, storyId: 'st1', preview: 'Playa', type: 'image' } });
+    await eventually(async () => {
+      const item = (await items(ana))['story_reply_s1'];
+      assert.equal(item?.type, 'story_reply');
+      assert.equal(item?.storyId, 'st1');
+      assert.equal(item?.preview, '¡Qué lugar!');
+    });
+  });
+
+  it('contacto nuevo y preferencias de actividad', async () => {
+    await db.doc(`users/${ana}/contacts/${beto}`).set({ addedAt: Timestamp.now() });
+    await eventually(async () => {
+      assert.equal((await items(beto))[`contact_added_${ana}`]?.actorId, ana);
+      const p = (await pushesTo(beto)).filter((x) => x.data.type === 'contact_added');
+      assert.equal(p[0]?.body, 'Ana te agregó a sus contactos');
+    });
+    // Carla desactiva Actividad: guarda el aviso pero no envía push.
+    await db.doc(`users/${carla}/private/settings`).set({ notifications: { activity: false } }, { merge: true });
+    await db.doc(`users/${ana}/contacts/${carla}`).set({ addedAt: Timestamp.now() });
+    await eventually(async () => assert.ok((await items(carla))[`contact_added_${ana}`]));
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.equal((await pushesTo(carla)).filter((x) => x.data.type === 'contact_added').length, 0);
+  });
+
+  it('preferencias y silencios (funciones puras)', async () => {
+    const { isMuted, prefsFrom } = await import('../lib/notifications.js');
+    assert.equal(isMuted({ muted: true, mutedUntil: Timestamp.fromMillis(Date.now() - 1000) }), false);
+    assert.equal(isMuted({ muted: true, mutedUntil: null }), true);
+    assert.equal(isMuted(undefined), false);
+    assert.deepEqual(prefsFrom({ groups: false, x: 1 }), { messages: true, groups: false, activity: true, preview: true });
+  });
+});

@@ -7,3 +7,4 @@ export { mirrorPresence, onPrivacyChanged } from './presence';
 export { onMessageCreated, onMessageUpdated } from './messages';
 export { onChatCreated, onChatUpdated } from './groups';
 export { onStoryDeleted, cleanupExpiredStories } from './stories';
+export { onContactAdded } from './notifications';
