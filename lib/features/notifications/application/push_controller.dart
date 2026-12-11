@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../core/firebase/firebase_providers.dart';
 import '../../auth/application/session.dart';
 import '../domain/push_messaging.dart';
 import 'notification_providers.dart';
@@ -92,6 +93,8 @@ final pushControllerProvider = Provider<PushController?>((ref) {
     sessionProvider.select((s) => s is SessionReady ? s.user.uid : null),
   );
   if (uid == null) return null;
+  // El proyecto de demostración no puede recibir push reales.
+  if (ref.watch(appConfigProvider).demoProject) return null;
   final controller = PushController(ref, uid);
   ref.onDispose(controller.dispose);
   unawaited(controller.start());

@@ -7,7 +7,9 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && firebase emulators:exec --only auth,firestore,database,storage,functions --project demo-zync \"node --test --test-concurrency=1 test/*.test.mjs\""
+    "test": "npm run build && firebase emulators:exec --only auth,firestore,database,storage,functions --project demo-zync \"node --test --test-concurrency=1 test/*.test.mjs\"",
+    "seed": "node scripts/seed-emulator.mjs",
+    "emulators": "npm run build && firebase emulators:start --project demo-zync --only auth,firestore,database,storage,functions"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

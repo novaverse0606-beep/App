@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/firebase/emulators.dart';
-import '../../../firebase_options.dart';
+import '../../../core/firebase/firebase_setup.dart';
 import '../../chats/data/firestore_chat_repository.dart';
 
 /// Push recibido con la app en segundo plano o cerrada. Corre en un isolate
@@ -17,10 +17,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final chatId = message.data['chatId'];
   if (message.data['type'] != 'message' || chatId is! String) return;
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
     final config = AppConfig.fromEnvironment();
+    await Firebase.initializeApp(options: resolveFirebaseOptions(config).$1);
     if (config.useEmulators) {
       await connectFirebaseEmulators(config.emulatorHost);
     }

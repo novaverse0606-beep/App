@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zync/core/errors/app_failure.dart';
 import 'package:zync/core/errors/result.dart';
+import 'package:zync/core/config/app_config.dart';
 import 'package:zync/core/firebase/firebase_error_mapper.dart';
+import 'package:zync/core/firebase/firebase_setup.dart';
 import 'package:zync/core/utils/chat_ids.dart';
 import 'package:zync/core/utils/search_keys.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -84,6 +86,22 @@ void main() {
         isA<NetworkFailure>(),
       );
       expect(mapFirebaseError(Exception('?')), isA<UnexpectedFailure>());
+    });
+  });
+
+  group('opciones de Firebase', () {
+    test('sin configurar: proyecto demo solo con emuladores', () {
+      const emulators = AppConfig(useEmulators: true, emulatorHost: 'h');
+      final (options, demo) = resolveFirebaseOptions(emulators);
+      expect(demo, isTrue);
+      expect(options.projectId, startsWith('demo-'));
+      expect(options.apiKey, hasLength(39));
+      expect(
+        () => resolveFirebaseOptions(
+          const AppConfig(useEmulators: false, emulatorHost: 'h'),
+        ),
+        throwsA(isA<FirebaseNotConfiguredException>()),
+      );
     });
   });
 }

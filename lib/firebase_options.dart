@@ -3,13 +3,7 @@
 // reemplazarlo por la configuración real de tu proyecto Firebase.
 import 'package:firebase_core/firebase_core.dart';
 
-class FirebaseNotConfiguredException implements Exception {
-  const FirebaseNotConfiguredException();
-
-  @override
-  String toString() =>
-      'Firebase no está configurado. Ejecuta `flutterfire configure`.';
-}
+import 'core/firebase/firebase_setup.dart';
 
 abstract final class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform =>

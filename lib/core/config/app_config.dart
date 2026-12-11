@@ -1,6 +1,10 @@
 /// Configuración de compilación leída con `--dart-define`.
 class AppConfig {
-  const AppConfig({required this.useEmulators, required this.emulatorHost});
+  const AppConfig({
+    required this.useEmulators,
+    required this.emulatorHost,
+    this.demoProject = false,
+  });
 
   /// Lee la configuración de los `--dart-define` de compilación.
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -16,4 +20,14 @@ class AppConfig {
 
   /// Host de los emuladores (`10.0.2.2` = PC anfitrión desde el emulador Android).
   final String emulatorHost;
+
+  /// Proyecto de demostración (emuladores sin `flutterfire configure`): no hay
+  /// push reales ni informes de fallos.
+  final bool demoProject;
+
+  AppConfig withDemoProject(bool demo) => AppConfig(
+    useEmulators: useEmulators,
+    emulatorHost: emulatorHost,
+    demoProject: demo,
+  );
 }

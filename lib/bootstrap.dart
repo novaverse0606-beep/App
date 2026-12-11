@@ -15,21 +15,21 @@ import 'core/config/app_config.dart';
 import 'core/diagnostics/crash_reporter.dart';
 import 'core/firebase/emulators.dart';
 import 'core/firebase/firebase_providers.dart';
+import 'core/firebase/firebase_setup.dart';
 import 'features/notifications/data/background_handler.dart';
-import 'firebase_options.dart';
 
 /// Inicializa servicios y lanza la app. Si Firebase no está configurado se
 /// muestra una pantalla con instrucciones en lugar de usar datos falsos.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final config = AppConfig.fromEnvironment();
+  var config = AppConfig.fromEnvironment();
   _registerFontLicense();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    final (options, demo) = resolveFirebaseOptions(config);
+    config = config.withDemoProject(demo);
+    await Firebase.initializeApp(options: options);
     if (config.useEmulators) {
       await connectFirebaseEmulators(config.emulatorHost);
     }

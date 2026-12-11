@@ -6,6 +6,8 @@ voz y una arquitectura preparada para un asistente de IA con memoria por usuario
 > La app **no** tiene cifrado de extremo a extremo todavía. Está preparada para
 > incorporarlo (ver `docs/SECURITY.md` §5).
 
+> **¿Quieres probarla?** Sigue `docs/PROBAR.md` (sin crear un proyecto de Firebase).
+
 ## Documentación
 - `docs/ARCHITECTURE.md` — decisiones técnicas, estructura, plan por etapas.
 - `docs/DATA_MODEL.md` — colecciones de Firestore, RTDB y Storage.
