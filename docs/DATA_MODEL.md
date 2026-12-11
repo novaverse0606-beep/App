@@ -52,6 +52,9 @@ recalcular `presence/{uid}` cuando cambia la privacidad sin depender de RTDB.
 | `typing` | map | `{ uid: timestamp }` |
 | `unread` | map | `{ uid: int }` — lo incrementa Cloud Functions; cada usuario solo puede ponerse el suyo a 0 |
 | `pinnedMessageIds` | string[] | mensajes fijados |
+| `isPublic` | bool | solo canales: buscable, legible y unible por cualquiera |
+| `searchKeys` | string[] | prefijos del nombre (solo canales públicos) |
+| `updatedBy` | string | uid de quien hizo el último cambio de miembros/datos (obligatorio en esos cambios) |
 
 Id de chat directo: `direct_<uidMenor>_<uidMayor>` (evita duplicados sin consultas).
 
@@ -71,11 +74,12 @@ Id de chat directo: `direct_<uidMenor>_<uidMayor>` (evita duplicados sin consult
 | `deletedForAll` | bool | borra contenido, conserva marcador |
 | `deletedFor` | string[] | "eliminar para mí" |
 | `transcript` | map? | `{ text, lang, status }` (AI_CORE) |
+| `system` | map? | solo `type: system` (lo escribe `onChatUpdated`): `{ action, targets[], title? }` |
 
 ### `stories/{storyId}`
-`authorId`, `type: image|text`, `mediaUrl?`, `text?`, `background?`,
+`authorId`, `type: image|text`, `mediaUrl?`, `mediaPath?` (`stories/{uid}/…`), `text?` (texto o pie), `background?` (ARGB),
 `createdAt`, `expiresAt` (+24 h, TTL de Firestore), `audience: contacts|everyone`,
-`viewerIds[]` (contactos del autor al publicar; permite consultas `array-contains` seguras),
+`viewerIds[]` (contactos del autor al publicar, sin el autor; permite consultas `array-contains` seguras),
 `viewers` subcolección `{ viewedAt, reaction? }`. Las respuestas privadas se
 envían como mensaje en el chat directo con `replyTo.storyId`.
 

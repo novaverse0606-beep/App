@@ -28,6 +28,7 @@ abstract final class MessageMapper {
       deletedForAll: FirestoreRead.boolean(data['deletedForAll']),
       deletedFor: FirestoreRead.stringList(data['deletedFor']),
       transcript: _transcript(data['transcript']),
+      system: systemFrom(data['system']),
       encryption: FirestoreRead.string(data['enc'], 'none'),
       isPending: isPending,
     );
@@ -143,6 +144,20 @@ abstract final class MessageMapper {
       ),
       text: FirestoreRead.stringOrNull(m['text']),
       language: FirestoreRead.stringOrNull(m['lang']),
+    );
+  }
+
+  static SystemEvent? systemFrom(Object? raw) {
+    if (raw is! Map) return null;
+    final m = FirestoreRead.map(raw);
+    final action = SystemAction.values
+        .where((a) => a.name == m['action'])
+        .firstOrNull;
+    if (action == null) return null;
+    return SystemEvent(
+      action: action,
+      targets: FirestoreRead.stringList(m['targets']),
+      title: FirestoreRead.stringOrNull(m['title']),
     );
   }
 }

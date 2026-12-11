@@ -124,6 +124,12 @@ service cloud.firestore {
     // ---------- chats ----------
     function chatPath(chatId) { return /databases/$(database)/documents/chats/$(chatId); }
     function isMemberOf(chat) { return signedIn() && me() in chat.members; }
+    // Canal público: cualquiera con sesión lo lee y puede unirse.
+    function isPublicChannel(chat) {
+      return chat.type == 'channel' && chat.get('isPublic', false) == true;
+    }
+    function canRead(chat) { return isMemberOf(chat) || (signedIn() && isPublicChannel(chat)); }
+    function maxMembers(type) { return type == 'channel' ? 5000 : 256; }
     function isAdminOf(chat) { return signedIn() && me() in chat.get('admins', []); }
     function canPostIn(chat) {
       return isMemberOf(chat) && (chat.type != 'channel' || isAdminOf(chat));
@@ -132,7 +138,8 @@ service cloud.firestore {
     function validNewChat(chatId, d) {
       return d.keys().hasOnly(['type', 'members', 'admins', 'title', 'photoUrl', 'description',
                                'createdBy', 'createdAt', 'lastMessage', 'lastMessageAt',
-                               'memberState', 'typing', 'unread', 'pinnedMessageIds'])
+                               'memberState', 'typing', 'unread', 'pinnedMessageIds',
+                               'isPublic', 'searchKeys', 'updatedBy'])
         && d.createdBy == me() && isNow(d.createdAt) && isNow(d.lastMessageAt)
         && d.lastMessage == null
         && d.memberState == {} && d.typing == {} && d.unread == {}
@@ -143,13 +150,17 @@ service cloud.firestore {
             && d.members.size() == 2 && d.members[0] < d.members[1]
             && chatId == 'direct_' + d.members[0] + '_' + d.members[1]
             && d.admins == []
+            && d.get('isPublic', false) == false
             && exists(userDoc(d.members[0])) && exists(userDoc(d.members[1])))
           ||
           ((d.type == 'group' || d.type == 'channel')
             && d.members.size() <= 256
             && d.admins == [me()]
+            && d.get('updatedBy', me()) == me()
             && str(d.title, 1, 64) && optStr(d.get('description', null), 500)
-            && optStr(d.get('photoUrl', null), 2048))
+            && optStr(d.get('photoUrl', null), 2048)
+            && (d.type == 'channel' || d.get('isPublic', false) == false)
+            && d.get('searchKeys', []) is list && d.get('searchKeys', []).size() <= 300)
         );
     }
 
@@ -170,22 +181,43 @@ service cloud.firestore {
         && (!(me() in data().get('unread', {})) || data().unread[me()] == 0);
     }
 
+    // Quien cambia miembros o datos del grupo se identifica en `updatedBy`
+    // (lo usa la Function `onChatUpdated` para los avisos de sistema).
+    function signsChange() {
+      return !changedKeys().hasAny(['members', 'admins', 'title', 'description', 'photoUrl', 'isPublic'])
+        || data().get('updatedBy', null) == me();
+    }
+
     match /chats/{chatId} {
       // `resource == null` permite comprobar si un chat directo ya existe.
-      allow get: if signedIn() && (resource == null || isMemberOf(resource.data));
-      allow list: if signedIn() && me() in resource.data.members;
+      allow get: if signedIn() && (resource == null || canRead(resource.data));
+      allow list: if signedIn()
+        && (me() in resource.data.members || isPublicChannel(resource.data));
       allow create: if signedIn() && validNewChat(chatId, data());
 
-      allow update: if isMemberOf(resource.data) && (
+      // 5) Unirse a un canal público (añadirse a uno mismo).
+      allow update: if signedIn() && !isMemberOf(resource.data)
+        && isPublicChannel(resource.data)
+        && onlyChanged(['members', 'updatedBy'])
+        && data().members.toSet() == resource.data.members.toSet().union([me()].toSet())
+        && data().members.size() <= 5000
+        && data().updatedBy == me();
+
+      allow update: if isMemberOf(resource.data) && signsChange() && (
         // 1) Miembro: estado propio y/o último mensaje.
         (onlyChanged(['memberState', 'typing', 'unread', 'lastMessage', 'lastMessageAt'])
           && validOwnState() && validLastMessage(resource.data))
         ||
         // 2) Administrador de grupo/canal: información y miembros.
         (resource.data.type != 'direct' && isAdminOf(resource.data)
-          && onlyChanged(['title', 'photoUrl', 'description', 'members', 'admins', 'pinnedMessageIds'])
+          && onlyChanged(['title', 'photoUrl', 'description', 'members', 'admins', 'pinnedMessageIds',
+                          'isPublic', 'searchKeys', 'updatedBy'])
           && str(data().title, 1, 64)
-          && data().members.size() <= 256 && data().members.size() >= 1
+          && optStr(data().get('description', null), 500)
+          && optStr(data().get('photoUrl', null), 2048)
+          && (resource.data.type == 'channel' || data().get('isPublic', false) == false)
+          && data().get('searchKeys', []).size() <= 300
+          && data().members.size() <= maxMembers(resource.data.type) && data().members.size() >= 1
           && data().admins.size() >= 1 && data().members.hasAll(data().admins))
         ||
         // 3) Chat directo: cualquiera de los dos fija/desfija mensajes.
@@ -193,7 +225,7 @@ service cloud.firestore {
           && data().pinnedMessageIds.size() <= 50)
         ||
         // 4) Salir del grupo/canal (quitarse a uno mismo).
-        (resource.data.type != 'direct' && onlyChanged(['members', 'admins'])
+        (resource.data.type != 'direct' && onlyChanged(['members', 'admins', 'updatedBy'])
           && data().members.toSet() == resource.data.members.toSet().difference([me()].toSet())
           && data().admins.toSet() == resource.data.admins.toSet().difference([me()].toSet()))
       );
@@ -208,7 +240,7 @@ service cloud.firestore {
             && str(a.url, 1, 4096) && a.sizeBytes is int && a.sizeBytes <= 52428800);
         }
 
-        allow read: if isMemberOf(chat());
+        allow read: if canRead(chat());
 
         allow create: if canPostIn(chat())
           && data().keys().hasOnly(['senderId', 'type', 'text', 'enc', 'attachment', 'replyTo',
@@ -259,14 +291,17 @@ service cloud.firestore {
 
       allow read: if canSee(resource.data);
       allow create: if signedIn()
-        && data().keys().hasOnly(['authorId', 'type', 'mediaUrl', 'text', 'background',
+        && data().keys().hasOnly(['authorId', 'type', 'mediaUrl', 'mediaPath', 'text', 'background',
                                   'audience', 'viewerIds', 'createdAt', 'expiresAt'])
         && data().authorId == me()
         && data().type in ['image', 'text']
         && data().audience in ['contacts', 'everyone']
         && data().viewerIds is list && data().viewerIds.size() <= 2000
         && optStr(data().get('text', null), 700)
-        && (data().type != 'image' || str(data().mediaUrl, 1, 4096))
+        && (data().type != 'image' || (str(data().mediaUrl, 1, 4096)
+            && data().mediaPath is string && data().mediaPath.matches('stories/' + me() + '/.+')))
+        && (data().type != 'text' || str(data().text, 1, 700))
+        && !(me() in data().viewerIds)
         && isNow(data().createdAt)
         && data().expiresAt > request.time
         && data().expiresAt <= request.time + duration.value(25, 'h');
@@ -276,7 +311,8 @@ service cloud.firestore {
       match /viewers/{viewerId} {
         function story() { return get(/databases/$(database)/documents/stories/$(storyId)).data; }
         allow read: if signedIn() && (story().authorId == me() || viewerId == me());
-        allow create, update: if isUser(viewerId) && canSee(story())
+        // El autor no se cuenta como espectador.
+        allow create, update: if isUser(viewerId) && canSee(story()) && story().authorId != me()
           && data().keys().hasOnly(['viewedAt', 'reaction'])
           && optStr(data().get('reaction', null), 16);
       }

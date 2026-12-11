@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../profile/application/profile_providers.dart';
 import '../../application/chat_providers.dart';
 import '../../domain/chat.dart';
 import '../../domain/delivery_status.dart';
@@ -139,22 +140,48 @@ class ChatTile extends ConsumerWidget {
   }
 }
 
-class _LastMessageLine extends StatelessWidget {
+class _LastMessageLine extends ConsumerWidget {
   const _LastMessageLine({required this.chat, required this.myUid});
 
   final Chat chat;
   final String myUid;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final last = chat.lastMessage;
     final style = Theme.of(context).textTheme.bodyMedium!
         .copyWith(color: AppColors.greyLight);
     if (last == null) {
       return Text('Sin mensajes', style: style);
     }
+    if (last.type == MessageType.system) {
+      final event = last.system;
+      return Text(
+        event == null
+            ? last.preview
+            : describeSystemEvent(
+                event,
+                last.senderId,
+                (uid) => UserName.of(
+                  ref.watch(userProvider(uid)).value,
+                  isMe: uid == myUid,
+                ),
+                channel: chat.type == ChatType.channel,
+                myUid: myUid,
+              ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
     final mine = last.senderId == myUid;
     final status = mine ? _statusOf(last) : null;
+    // En grupos se antepone el nombre de quien escribió.
+    final prefix = mine
+        ? 'Tú: '
+        : (chat.type == ChatType.group
+              ? '${UserName.of(ref.watch(userProvider(last.senderId)).value).split(' ').first}: '
+              : '');
     return Row(
       children: [
         if (status != null) ...[
@@ -163,7 +190,7 @@ class _LastMessageLine extends StatelessWidget {
         ],
         Expanded(
           child: Text(
-            mine ? 'Tú: ${last.preview}' : last.preview,
+            '$prefix${last.preview}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: style,

@@ -1,6 +1,7 @@
 import '../../../core/firebase/firestore_converters.dart';
 import '../domain/chat.dart';
 import '../domain/message.dart';
+import 'message_mapper.dart';
 
 abstract final class ChatMapper {
   static Chat fromFirestore(String id, Map<String, Object?> data) => Chat(
@@ -34,6 +35,7 @@ abstract final class ChatMapper {
         e.key: ?FirestoreRead.integer(e.value),
     },
     pinnedMessageIds: FirestoreRead.stringList(data['pinnedMessageIds']),
+    isPublic: FirestoreRead.boolean(data['isPublic']),
   );
 
   static LastMessage? _lastMessage(Object? raw) {
@@ -49,6 +51,7 @@ abstract final class ChatMapper {
       ),
       preview: FirestoreRead.string(m['preview']),
       createdAt: FirestoreRead.date(m['createdAt']),
+      system: MessageMapper.systemFrom(m['system']),
     );
   }
 

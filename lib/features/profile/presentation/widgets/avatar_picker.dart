@@ -32,7 +32,15 @@ class AvatarPicker extends ConsumerWidget {
     this.localFile,
     this.size = 112,
     this.enabled = true,
+    this.title = 'Foto de perfil',
+    this.icon,
   });
+
+  /// Título de la hoja de opciones (y etiqueta accesible).
+  final String title;
+
+  /// Icono en lugar de iniciales cuando no hay foto (grupos, canales).
+  final IconData? icon;
 
   final String initials;
   final String? photoUrl;
@@ -47,7 +55,7 @@ class AvatarPicker extends ConsumerWidget {
     final hasPhoto = localFile != null || (photoUrl?.isNotEmpty ?? false);
     final action = await showActionSheet<_PhotoAction>(
       context,
-      title: 'Foto de perfil',
+      title: title,
       actions: [
         const SheetAction(
           value: _PhotoAction.gallery,
@@ -109,10 +117,15 @@ class AvatarPicker extends ConsumerWidget {
               fit: BoxFit.cover,
             ),
           )
-        : UserAvatar(initials: initials, photoUrl: photoUrl, size: size);
+        : UserAvatar(
+            initials: initials,
+            photoUrl: photoUrl,
+            size: size,
+            icon: icon,
+          );
     return Semantics(
       button: true,
-      label: 'Cambiar foto de perfil',
+      label: 'Cambiar ${title.toLowerCase()}',
       child: GestureDetector(
         onTap: enabled ? () => _open(context, ref) : null,
         child: Stack(

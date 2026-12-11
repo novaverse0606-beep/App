@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,11 +8,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/session.dart';
-import '../../profile/application/profile_providers.dart';
+import '../../contacts/application/contacts_providers.dart';
 import '../../profile/domain/app_user.dart';
+import '../../profile/presentation/widgets/user_search.dart';
 import '../application/chat_providers.dart';
 
-/// Buscar a una persona por nombre o @usuario y abrir un chat directo.
+/// Empezar una conversación: con un contacto, con alguien buscado por
+/// nombre o @usuario, o crear un grupo / canal.
 class NewChatScreen extends ConsumerStatefulWidget {
   const NewChatScreen({super.key});
 
@@ -22,54 +22,14 @@ class NewChatScreen extends ConsumerStatefulWidget {
   ConsumerState<NewChatScreen> createState() => _NewChatScreenState();
 }
 
-class _NewChatScreenState extends ConsumerState<NewChatScreen> {
-  static const _debounce = Duration(milliseconds: 350);
-
-  Timer? _timer;
-  String _query = '';
-  bool _searching = false;
+class _NewChatScreenState extends ConsumerState<NewChatScreen>
+    with UserSearchMixin {
   bool _opening = false;
-  List<AppUser> _results = const [];
-  String? _error;
 
   @override
   void dispose() {
-    _timer?.cancel();
+    cancelSearch();
     super.dispose();
-  }
-
-  void _onChanged(String value) {
-    _timer?.cancel();
-    setState(() => _query = value.trim());
-    if (_query.isEmpty) {
-      setState(() {
-        _results = const [];
-        _searching = false;
-        _error = null;
-      });
-      return;
-    }
-    setState(() => _searching = true);
-    _timer = Timer(_debounce, () => _search(_query));
-  }
-
-  Future<void> _search(String query) async {
-    final me = ref.read(currentUidProvider);
-    final result = await ref.read(profileRepositoryProvider).searchUsers(query);
-    if (!mounted || query != _query) return;
-    setState(() {
-      _searching = false;
-      switch (result) {
-        case Ok(:final value):
-          _results = [
-            for (final u in value)
-              if (u.uid != me) u,
-          ];
-          _error = null;
-        case Err(:final failure):
-          _error = failure.message;
-      }
-    });
   }
 
   Future<void> _open(AppUser user) async {
@@ -92,11 +52,10 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nuevo chat'),
-        bottom: _opening || _searching
+        bottom: _opening || searching
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(2),
                 child: LinearProgressIndicator(minHeight: 2),
@@ -110,58 +69,111 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: AppSearchField(
                 hint: 'Nombre o @usuario',
-                autofocus: true,
-                onChanged: _onChanged,
+                onChanged: onSearchChanged,
               ),
             ),
-            Expanded(
-              child: switch ((_query.isEmpty, _error, _results.isEmpty)) {
-                (true, _, _) => const EmptyState(
-                  icon: Icons.person_search_rounded,
-                  title: 'Encuentra a alguien',
-                  message:
-                      'Escribe el nombre o el @usuario de la persona '
-                      'con la que quieres hablar.',
-                ),
-                (false, final String error, _) => ErrorState(
-                  message: error,
-                  onRetry: () => _onChanged(_query),
-                ),
-                (false, null, true) when !_searching => EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Sin resultados',
-                  message: 'No encontramos a nadie con «$_query».',
-                ),
-                _ => ListView.builder(
-                  itemCount: _results.length,
-                  itemBuilder: (context, i) {
-                    final user = _results[i];
-                    return ListTile(
-                      enabled: !_opening,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.xs,
-                      ),
-                      leading: UserAvatar(
-                        initials: user.initials,
-                        photoUrl: user.photoUrl,
-                      ),
-                      title: Text(user.displayName, style: text.titleMedium),
-                      subtitle: Text(
-                        '@${user.username}',
-                        style: text.bodyMedium!.copyWith(
-                          color: AppColors.greyLight,
-                        ),
-                      ),
-                      onTap: () => _open(user),
-                    );
-                  },
-                ),
-              },
-            ),
+            Expanded(child: searchQuery.isEmpty ? _start(context) : _results()),
           ],
         ),
       ),
     );
   }
+
+  /// Sin búsqueda: accesos a grupos/canales y la lista de contactos.
+  Widget _start(BuildContext context) {
+    final contacts = ref.watch(contactUsersProvider);
+    final users = contacts.value ?? const <AppUser>[];
+    return ListView(
+      children: [
+        _ActionTile(
+          icon: Icons.group_add_rounded,
+          label: 'Nuevo grupo',
+          onTap: () => context.push(AppRoutes.newGroup),
+        ),
+        _ActionTile(
+          icon: Icons.campaign_rounded,
+          label: 'Nuevo canal',
+          onTap: () => context.push(AppRoutes.newChannel),
+        ),
+        _ActionTile(
+          icon: Icons.travel_explore_rounded,
+          label: 'Explorar canales públicos',
+          onTap: () => context.push(AppRoutes.exploreChannels),
+        ),
+        const SectionHeader('Contactos'),
+        if (contacts.isLoading)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (users.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Text(
+              'Aún no tienes contactos. Busca a alguien por su nombre o '
+              '@usuario.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.greyLight),
+            ),
+          )
+        else
+          for (final u in users)
+            UserTile(user: u, enabled: !_opening, onTap: () => _open(u)),
+      ],
+    );
+  }
+
+  Widget _results() => switch ((searchError, searchResults.isEmpty)) {
+    (final String error, _) => ErrorState(
+      message: error,
+      onRetry: () => onSearchChanged(searchQuery),
+    ),
+    (null, true) when !searching => EmptyState(
+      icon: Icons.search_off_rounded,
+      title: 'Sin resultados',
+      message: 'No encontramos a nadie con «$searchQuery».',
+    ),
+    _ => ListView.builder(
+      itemCount: searchResults.length,
+      itemBuilder: (context, i) {
+        final user = searchResults[i];
+        return UserTile(
+          user: user,
+          enabled: !_opening,
+          onTap: () => _open(user),
+        );
+      },
+    ),
+  };
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.xs,
+    ),
+    leading: Container(
+      width: 48,
+      height: 48,
+      decoration: const BoxDecoration(
+        color: AppColors.lime,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, color: AppColors.black),
+    ),
+    title: Text(label, style: Theme.of(context).textTheme.titleMedium),
+    onTap: onTap,
+  );
 }

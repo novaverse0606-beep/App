@@ -192,6 +192,45 @@ Los chats directos se conservan para el otro participante.
 - **Pendiente:** marca de "escuchado" por destinatario, reproducción
   automática de la nota siguiente y transcripción (AI_CORE, Etapa 8).
 
+### 6.5 Contactos, grupos, canales e historias (Etapa 6)
+
+- **Contactos** (`users/{uid}/contacts/{contactUid}`): relación
+  unidireccional, sin solicitud ni aceptación. Agregar a alguien no le da
+  acceso a nada salvo a las historias que publiques para "Mis contactos".
+  Límite práctico de 2000 (el mismo que `viewerIds` en las reglas).
+- **Grupos y canales** (`GroupRepository`): el creador es administrador; los
+  administradores editan nombre/foto/descripción, añaden, expulsan y nombran
+  administradores. Si el único administrador sale, otro miembro pasa a serlo
+  en la misma escritura. Grupos ≤ 256 miembros; canales ≤ 5000 suscriptores.
+  Los miembros nuevos ven el historial anterior (se documenta como decisión:
+  las reglas dan lectura por pertenencia).
+- **Canales públicos** (`isPublic` + `searchKeys`): se buscan por nombre, se
+  leen antes de unirse (también sus adjuntos en Storage) y cualquiera puede
+  añadirse a sí mismo. En los privados solo los administradores añaden.
+  Solo los administradores publican; los suscriptores no ven la lista completa.
+- **Avisos de sistema** ("Ana añadió a Beto"): los crea la Function
+  `onChatUpdated` comparando el documento antes/después; el cliente firma
+  cada cambio con `updatedBy` (las reglas exigen que sea el propio uid). Los
+  clientes no pueden escribir mensajes `system`. Se muestran en segunda
+  persona cuando corresponde ("Te añadió", "Saliste") y no suman no leídos.
+  En canales no se registran altas, bajas ni administradores (ruido).
+  *Coste:* el disparador se ejecuta en cada actualización del chat (incluido
+  "escribiendo…") y sale enseguida; pendiente mover "escribiendo" a RTDB
+  (Etapa 9) para reducir invocaciones.
+- **Historias** (`stories/{id}`): texto (fondos de la paleta) o foto con pie;
+  24 h. `viewerIds` = contactos del autor al publicar (consultas
+  `array-contains` seguras). Audiencia "Todos": además visibles desde el
+  perfil del autor. Visor con barras de progreso, tocar izquierda/derecha,
+  mantener para pausar y deslizar para cerrar. Responder o reaccionar envía
+  un mensaje privado al chat directo con `replyTo.storyId`; la reacción
+  también queda en `viewers/{uid}`. El autor ve quién la vio (no cuenta él).
+  "Vistas" se consulta una vez por historia y se actualiza al verlas.
+- **Caducidad:** la app oculta las historias al pasar 24 h; la Function
+  programada `cleanupExpiredStories` (cada hora) las borra y
+  `onStoryDeleted` elimina su foto y visualizaciones. Opcionalmente se puede
+  activar la política TTL de Firestore sobre `expiresAt` (ver
+  `FIREBASE_SETUP.md`).
+
 ## 7. Plan por etapas
 
 1. **Arquitectura** — proyecto, dependencias, capas, contratos, modelo de datos, docs. ✅
@@ -200,7 +239,7 @@ Los chats directos se conservan para el otro participante.
    eliminación de cuenta en Cloud Functions). ✅
 4. **Mensajería en tiempo real** (+ reglas de chats/mensajes, Storage, Functions de no leídos). ✅
 5. **Mensajes de voz** (grabar, onda, reproducir, velocidad). ✅
-6. Contactos, grupos, canales, historias.
+6. **Contactos, grupos, canales, historias** (+ avisos de sistema y limpieza de historias en Functions). ✅
 7. Notificaciones (FCM + Functions), presencia, dispositivos.
 8. AI_CORE (consentimiento, memoria, UI de recuerdos, proveedores).
 9. Pruebas (incluidas reglas con emulador), corrección, optimización.

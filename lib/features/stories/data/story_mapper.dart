@@ -11,6 +11,7 @@ abstract final class StoryMapper {
       StoryType.text,
     ),
     mediaUrl: FirestoreRead.stringOrNull(data['mediaUrl']),
+    mediaPath: FirestoreRead.stringOrNull(data['mediaPath']),
     text: FirestoreRead.stringOrNull(data['text']),
     backgroundColor: FirestoreRead.integer(data['background']),
     audience: FirestoreRead.enumByName(

@@ -164,3 +164,84 @@ describe('mensajes', () => {
     });
   });
 });
+
+describe('grupos', () => {
+  const systemMessages = async (chat) => {
+    const snap = await db.collection(`chats/${chat}/messages`).where('type', '==', 'system').get();
+    return snap.docs.map((d) => d.data()).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+  };
+
+  it('registra creación, altas, salidas y renombres como avisos', async () => {
+    const chat = `g${Date.now()}`;
+    await db.doc('users/ga').set({ displayName: 'Ana' });
+    await db.doc('users/gb').set({ displayName: 'Beto' });
+    await db.doc('users/gc').set({ displayName: 'Carla' });
+    await db.doc(`chats/${chat}`).set({ type: 'group', title: 'Equipo', members: ['ga', 'gb'], admins: ['ga'],
+      createdBy: 'ga', updatedBy: 'ga', createdAt: Timestamp.now(), unread: {} });
+    await eventually(async () => {
+      const msgs = await systemMessages(chat);
+      assert.equal(msgs.length, 1);
+      assert.equal(msgs[0].system.action, 'created');
+      assert.equal((await db.doc(`chats/${chat}`).get()).get('lastMessage.preview'), 'Ana creó el grupo «Equipo»');
+    });
+
+    await db.doc(`chats/${chat}`).update({ members: ['ga', 'gb', 'gc'], updatedBy: 'ga' });
+    await eventually(async () => {
+      const msgs = await systemMessages(chat);
+      assert.equal(msgs.at(-1).system.action, 'added');
+      assert.deepEqual(msgs.at(-1).system.targets, ['gc']);
+      assert.equal((await db.doc(`chats/${chat}`).get()).get('lastMessage.preview'), 'Ana añadió a Carla');
+    });
+
+    // El único administrador sale y cede la administración.
+    await db.doc(`chats/${chat}`).update({ members: ['gb', 'gc'], admins: ['gb'], updatedBy: 'ga', title: 'Equipo 2' });
+    await eventually(async () => {
+      const actions = (await systemMessages(chat)).map((m) => m.system.action);
+      assert.deepEqual(actions.slice(2).sort(), ['left', 'promoted', 'renamed']);
+    });
+    // Los avisos no suman no leídos.
+    const unread = (await db.doc(`chats/${chat}`).get()).get('unread');
+    assert.deepEqual(unread, {});
+  });
+
+  it('en canales no avisa de suscripciones', async () => {
+    const chat = `ch${Date.now()}`;
+    await db.doc(`chats/${chat}`).set({ type: 'channel', title: 'Tech', members: ['ga'], admins: ['ga'],
+      isPublic: true, createdBy: 'ga', updatedBy: 'ga', createdAt: Timestamp.now() });
+    await eventually(async () => assert.equal((await systemMessages(chat)).length, 1));
+    await db.doc(`chats/${chat}`).update({ members: ['ga', 'gb'], updatedBy: 'gb' });
+    await db.doc(`chats/${chat}`).update({ description: 'Noticias', updatedBy: 'ga' });
+    await eventually(async () => {
+      const actions = (await systemMessages(chat)).map((m) => m.system.action);
+      assert.deepEqual(actions, ['created', 'descriptionChanged']);
+    });
+  });
+});
+
+describe('historias', () => {
+  it('al borrar una historia elimina su foto y visualizaciones', async () => {
+    const id = `s${Date.now()}`;
+    const path = `stories/autor/${id}.jpg`;
+    await getStorage().bucket().file(path).save('img');
+    await db.doc(`stories/${id}`).set({ authorId: 'autor', type: 'image', mediaPath: path,
+      expiresAt: Timestamp.fromMillis(Date.now() + 3600e3) });
+    await db.doc(`stories/${id}/viewers/v1`).set({ viewedAt: Timestamp.now() });
+    await db.doc(`stories/${id}`).delete();
+    await eventually(async () => {
+      const [exists] = await getStorage().bucket().file(path).exists();
+      assert.equal(exists, false);
+      assert.equal((await db.collection(`stories/${id}/viewers`).get()).size, 0);
+    });
+  });
+
+  it('la limpieza borra solo las caducadas', async () => {
+    const { deleteExpiredStories } = await import('../lib/stories.js');
+    const old = `old${Date.now()}`;
+    const fresh = `new${Date.now()}`;
+    await db.doc(`stories/${old}`).set({ authorId: 'x', expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await db.doc(`stories/${fresh}`).set({ authorId: 'x', expiresAt: Timestamp.fromMillis(Date.now() + 3600e3) });
+    assert.ok((await deleteExpiredStories()) >= 1);
+    assert.equal((await db.doc(`stories/${old}`).get()).exists, false);
+    assert.equal((await db.doc(`stories/${fresh}`).get()).exists, true);
+  });
+});

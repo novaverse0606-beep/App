@@ -151,14 +151,15 @@ describe('chats', () => {
   });
 
   it('administración de grupo', async () => {
-    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { members: arrayUnion('carla'), title: 'Equipo 2' }));
-    await assertFails(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { title: 'Hackeado' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'),
+      { members: arrayUnion('carla'), title: 'Equipo 2', updatedBy: 'ana' }));
+    await assertFails(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { title: 'Hackeado', updatedBy: 'beto' }));
     await assertFails(updateDoc(doc(db('ana'), 'chats', DIRECT), { title: 'X' }));
   });
 
   it('un miembro puede salir del grupo pero no expulsar a otros', async () => {
-    await assertFails(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { members: ['beto'], admins: [] }));
-    await assertSucceeds(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { members: ['ana'], admins: ['ana'] }));
+    await assertFails(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { members: ['beto'], admins: [], updatedBy: 'beto' }));
+    await assertSucceeds(updateDoc(doc(db('beto'), 'chats', 'grupo1'), { members: ['ana'], admins: ['ana'], updatedBy: 'beto' }));
   });
 
   it('los mensajes no se borran físicamente desde el cliente', async () => {
@@ -223,5 +224,81 @@ describe('chats', () => {
     }));
     await assertSucceeds(setDoc(doc(d, 'users/ana/starred/m1'), { chatId: DIRECT, starredAt: serverTimestamp() }));
     await assertFails(setDoc(doc(d, 'users/beto/starred/m1'), { chatId: DIRECT, starredAt: serverTimestamp() }));
+  });
+});
+
+describe('grupos y canales', () => {
+  before(async () => { env = await createEnv(); });
+  after(async () => { await env.cleanup(); });
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await seedBase();
+    await seed(env, async (fs) => {
+      await setDoc(doc(fs, 'chats', 'publico'), {
+        ...newChat({ type: 'channel', members: ['ana'], admins: ['ana'], title: 'Tech',
+          isPublic: true, searchKeys: ['t', 'te', 'tec', 'tech'], updatedBy: 'ana' }),
+        createdAt: Timestamp.now(), lastMessageAt: Timestamp.now(),
+      });
+      await setDoc(doc(fs, 'chats/publico/messages/p1'), { ...textMessage('ana'), createdAt: Timestamp.now() });
+    });
+  });
+
+  it('crea grupo y canal como lo hace la app', async () => {
+    await assertSucceeds(setDoc(doc(db('ana'), 'chats', 'g9'), newChat({
+      type: 'group', members: ['ana', 'beto'], admins: ['ana'], title: 'Amigos',
+      isPublic: false, searchKeys: [], updatedBy: 'ana',
+    })));
+    await assertSucceeds(setDoc(doc(db('ana'), 'chats', 'c9'), newChat({
+      type: 'channel', members: ['ana'], admins: ['ana'], title: 'Noticias',
+      isPublic: true, searchKeys: ['n', 'no'], updatedBy: 'ana',
+    })));
+    // Un grupo no puede ser público ni firmar con otro usuario.
+    await assertFails(setDoc(doc(db('ana'), 'chats', 'g10'), newChat({
+      type: 'group', members: ['ana', 'beto'], admins: ['ana'], title: 'X', isPublic: true,
+    })));
+    await assertFails(setDoc(doc(db('ana'), 'chats', 'g11'), newChat({
+      type: 'group', members: ['ana', 'beto'], admins: ['ana'], title: 'X', updatedBy: 'beto',
+    })));
+  });
+
+  it('los cambios de miembros exigen updatedBy propio', async () => {
+    await assertFails(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { members: arrayUnion('carla') }));
+    await assertFails(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { members: arrayUnion('carla'), updatedBy: 'beto' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { members: arrayUnion('carla'), updatedBy: 'ana' }));
+    // Fijar mensajes no necesita firma.
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { pinnedMessageIds: ['m1'] }));
+  });
+
+  it('el administrador nombra y expulsa; no puede quedar sin administradores', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { admins: arrayUnion('beto'), updatedBy: 'ana' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'),
+      { members: arrayRemove('beto'), admins: arrayRemove('beto'), updatedBy: 'ana' }));
+    await assertFails(updateDoc(doc(db('ana'), 'chats', 'grupo1'), { admins: [], updatedBy: 'ana' }));
+  });
+
+  it('el único administrador sale cediendo la administración', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), 'chats', 'grupo1'),
+      { members: ['beto'], admins: ['beto'], updatedBy: 'ana' }));
+  });
+
+  it('canal público: lo lee y busca cualquiera, se une a sí mismo', async () => {
+    const carla = db('carla');
+    await assertSucceeds(getDoc(doc(carla, 'chats', 'publico')));
+    await assertSucceeds(getDoc(doc(carla, 'chats/publico/messages/p1')));
+    await assertSucceeds(getDocs(query(collection(carla, 'chats'),
+      where('type', '==', 'channel'), where('isPublic', '==', true), where('searchKeys', 'array-contains', 'tech'))));
+    // Unirse: solo añadirse a uno mismo.
+    await assertFails(updateDoc(doc(carla, 'chats', 'publico'), { members: arrayUnion('carla', 'beto'), updatedBy: 'carla' }));
+    await assertFails(updateDoc(doc(carla, 'chats', 'publico'), { members: arrayUnion('carla'), admins: arrayUnion('carla'), updatedBy: 'carla' }));
+    await assertSucceeds(updateDoc(doc(carla, 'chats', 'publico'), { members: arrayUnion('carla'), updatedBy: 'carla' }));
+    // Ya suscrita, no publica (solo administradores).
+    await assertFails(setDoc(doc(carla, 'chats/publico/messages/p2'), textMessage('carla')));
+  });
+
+  it('canal privado y grupos no son legibles ni unibles desde fuera', async () => {
+    await assertFails(getDoc(doc(db('carla'), 'chats', 'canal1')));
+    await assertFails(updateDoc(doc(db('carla'), 'chats', 'canal1'), { members: arrayUnion('carla'), updatedBy: 'carla' }));
+    await assertFails(updateDoc(doc(db('carla'), 'chats', 'grupo1'), { members: arrayUnion('carla'), updatedBy: 'carla' }));
+    await assertFails(getDocs(query(collection(db('carla'), 'chats'), where('type', '==', 'channel'))));
   });
 });

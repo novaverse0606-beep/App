@@ -39,7 +39,8 @@ export function previewOf(m: MessageData): string {
  */
 export const onMessageCreated = onDocumentCreated('chats/{chatId}/messages/{messageId}', async (event) => {
   const message = event.data?.data() as MessageData | undefined;
-  if (!message?.senderId) return;
+  // Los avisos de sistema no cuentan como no leídos.
+  if (!message?.senderId || message.type === 'system') return;
   const chatRef = db().doc(`chats/${event.params.chatId}`);
   const chat = await chatRef.get();
   const members = (chat.get('members') as string[] | undefined) ?? [];

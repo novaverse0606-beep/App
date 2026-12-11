@@ -254,3 +254,11 @@ class TestBackend {
     return c;
   }
 }
+
+/// Archivo temporal real (las subidas simuladas solo leen la ruta).
+File tempFile(String name) {
+  final file = File(
+    '${Directory.systemTemp.path}/zync_${DateTime.now().microsecondsSinceEpoch}_$name',
+  )..writeAsBytesSync(const [1, 2, 3]);
+  return file;
+}

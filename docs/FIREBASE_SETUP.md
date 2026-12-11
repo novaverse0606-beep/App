@@ -39,6 +39,16 @@ firebase use <ID_DEL_PROYECTO>
 firebase deploy --only firestore,storage,database,functions
 ```
 
+La Function programada `cleanupExpiredStories` (historias caducadas) usa
+Cloud Scheduler: se activa sola al desplegar en el plan Blaze.
+
+**Opcional — política TTL para historias:** Firestore puede borrar por sí
+mismo los documentos cuyo `expiresAt` ya pasó (el borrado también dispara
+`onStoryDeleted`, que limpia la foto y las visualizaciones):
+```bash
+gcloud firestore fields ttls update expiresAt --collection-group=stories --enable-ttl --project=<ID_DEL_PROYECTO>
+```
+
 ## 5. Huella SHA (Android)
 Para restablecer contraseña con enlaces y para producción, registra las huellas:
 ```bash

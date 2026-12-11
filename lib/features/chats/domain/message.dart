@@ -65,6 +65,101 @@ class ForwardReference {
   final String senderId;
 }
 
+/// Acciones registradas como mensajes de sistema en grupos y canales.
+/// Los crea la Cloud Function `onChatUpdated` (los clientes no pueden).
+enum SystemAction {
+  created,
+  added,
+  removed,
+  left,
+  joined,
+  renamed,
+  photoChanged,
+  descriptionChanged,
+  promoted,
+  demoted,
+}
+
+/// Evento de sistema: [actorId] es quien hizo el cambio (el `senderId`).
+class SystemEvent {
+  const SystemEvent({
+    required this.action,
+    this.targets = const [],
+    this.title,
+  });
+
+  final SystemAction action;
+
+  /// Usuarios afectados (añadidos, expulsados, ascendidos…).
+  final List<String> targets;
+
+  /// Nuevo nombre (al crear o renombrar).
+  final String? title;
+}
+
+/// Texto de un evento de sistema. [name] resuelve un uid a su nombre
+/// visible; con [myUid] se usa la segunda persona ("Añadiste a Beto",
+/// "Beto te añadió").
+String describeSystemEvent(
+  SystemEvent e,
+  String actorId,
+  String Function(String uid) name, {
+  bool channel = false,
+  String? myUid,
+}) {
+  final me = actorId == myUid;
+  final actor = name(actorId);
+  final kind = channel ? 'el canal' : 'el grupo';
+  final others = [
+    for (final t in e.targets)
+      if (t != myUid) name(t),
+  ];
+  final includesMe = myUid != null && e.targets.contains(myUid);
+  final onlyMe = includesMe && others.isEmpty;
+  final objects = includesMe
+      ? (others.isEmpty ? 'a ti' : 'a ${others.join(', ')} y a ti')
+      : 'a ${_joinNames(others)}';
+  final title = e.title ?? '';
+  return switch (e.action) {
+    SystemAction.created =>
+      '${me ? 'Creaste' : '$actor creó'} $kind${title.isEmpty ? '' : ' «$title»'}',
+    SystemAction.added =>
+      me
+          ? 'Añadiste $objects'
+          : (onlyMe ? '$actor te añadió' : '$actor añadió $objects'),
+    SystemAction.removed =>
+      me
+          ? 'Eliminaste $objects'
+          : (onlyMe ? '$actor te eliminó' : '$actor eliminó $objects'),
+    SystemAction.left => me ? 'Saliste' : '$actor salió',
+    SystemAction.joined => me ? 'Te uniste' : '$actor se unió',
+    SystemAction.renamed =>
+      '${me ? 'Cambiaste' : '$actor cambió'} el nombre a «$title»',
+    SystemAction.photoChanged =>
+      '${me ? 'Cambiaste' : '$actor cambió'} la foto',
+    SystemAction.descriptionChanged =>
+      '${me ? 'Cambiaste' : '$actor cambió'} la descripción',
+    SystemAction.promoted => () {
+      final plural = e.targets.length > 1 ? 'es' : '';
+      if (me) return 'Nombraste administrador$plural $objects';
+      if (onlyMe) return '$actor te nombró administrador';
+      return '$actor nombró administrador$plural $objects';
+    }(),
+    SystemAction.demoted =>
+      me
+          ? 'Quitaste como administrador $objects'
+          : (onlyMe
+                ? '$actor te quitó como administrador'
+                : '$actor quitó como administrador $objects'),
+  };
+}
+
+String _joinNames(List<String> names) => switch (names.length) {
+  0 => '',
+  1 => names.first,
+  _ => '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}',
+};
+
 enum TranscriptStatus { pending, done, failed }
 
 /// Transcripción de una nota de voz (AI_CORE).
@@ -93,6 +188,7 @@ class Message {
     this.deletedForAll = false,
     this.deletedFor = const [],
     this.transcript,
+    this.system,
     this.encryption = 'none',
     this.isPending = false,
   });
@@ -115,6 +211,9 @@ class Message {
   final bool deletedForAll;
   final List<String> deletedFor;
   final Transcript? transcript;
+
+  /// Solo en mensajes de tipo [MessageType.system].
+  final SystemEvent? system;
 
   /// Esquema de cifrado del contenido (ver `MessageCipher`).
   final String encryption;

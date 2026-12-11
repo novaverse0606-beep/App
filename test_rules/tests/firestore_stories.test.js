@@ -40,5 +40,25 @@ describe('historias', () => {
     await assertSucceeds(getDoc(doc(db('ana'), 'stories/s1/viewers/beto')));
   });
 
+  it('historias con foto: la ruta del archivo debe ser del autor', async () => {
+    const img = (path) => story({ type: 'image', text: null, mediaUrl: 'https://x/y', mediaPath: path });
+    await assertSucceeds(setDoc(doc(db('ana'), 'stories/f1'), img('stories/ana/f1.jpg')));
+    await assertFails(setDoc(doc(db('ana'), 'stories/f2'), img('stories/beto/f2.jpg')));
+    await assertFails(setDoc(doc(db('ana'), 'stories/f3'), story({ type: 'text', text: '' })));
+  });
+
+  it('el autor no figura en su audiencia ni cuenta como espectador', async () => {
+    await assertFails(setDoc(doc(db('ana'), 'stories/s4'), story({ viewerIds: ['ana', 'beto'] })));
+    await setDoc(doc(db('ana'), 'stories/s1'), story());
+    await assertFails(setDoc(doc(db('ana'), 'stories/s1/viewers/ana'), { viewedAt: serverTimestamp() }));
+  });
+
+  it('las públicas se leen desde el perfil del autor', async () => {
+    await setDoc(doc(db('ana'), 'stories/p1'), story({ audience: 'everyone' }));
+    await assertSucceeds(getDocs(query(collection(db('carla'), 'stories'),
+      where('authorId', '==', 'ana'), where('audience', '==', 'everyone'))));
+    await assertFails(getDocs(query(collection(db('carla'), 'stories'), where('authorId', '==', 'ana'))));
+  });
+
   after(async () => { await env.cleanup(); });
 });

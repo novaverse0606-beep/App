@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,13 +14,23 @@ import '../../features/chats/presentation/chat_search_screen.dart';
 import '../../features/chats/presentation/chats_screen.dart';
 import '../../features/chats/presentation/new_chat_screen.dart';
 import '../../features/chats/presentation/starred_messages_screen.dart';
+import '../../features/chats/domain/chat.dart';
+import '../../features/chats/presentation/groups/add_members_screen.dart';
+import '../../features/chats/presentation/groups/chat_info_screen.dart';
+import '../../features/chats/presentation/groups/create_group_screen.dart';
+import '../../features/chats/presentation/groups/edit_group_screen.dart';
+import '../../features/chats/presentation/groups/explore_channels_screen.dart';
+import '../../features/contacts/presentation/add_contact_screen.dart';
 import '../../features/contacts/presentation/contacts_screen.dart';
 import '../../features/profile/presentation/complete_profile_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/profile/presentation/user_profile_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/stories/presentation/stories_screen.dart';
+import '../../features/stories/presentation/story_composer_screen.dart';
+import '../../features/stories/presentation/story_viewer_screen.dart';
 import '../shell/home_shell.dart';
 import 'app_routes.dart';
 import 'session_redirect.dart';
@@ -89,7 +101,40 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) =>
                 ChatSearchScreen(chatId: state.pathParameters['chatId']!),
           ),
+          GoRoute(
+            path: 'info',
+            builder: (_, state) =>
+                ChatInfoScreen(chatId: state.pathParameters['chatId']!),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, state) =>
+                    EditGroupScreen(chatId: state.pathParameters['chatId']!),
+              ),
+              GoRoute(
+                path: 'add',
+                builder: (_, state) =>
+                    AddMembersScreen(chatId: state.pathParameters['chatId']!),
+              ),
+            ],
+          ),
         ],
+      ),
+      // Fuera de la pestaña: se abre también desde perfiles y chats sin
+      // cambiar de pestaña por debajo.
+      GoRoute(
+        path: '/stories/view/:authorId',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: StoryViewerScreen(authorId: state.pathParameters['authorId']!),
+        ),
+      ),
+      GoRoute(
+        path: '/user/:uid',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, state) =>
+            UserProfileScreen(uid: state.pathParameters['uid']!),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(navigationShell: shell),
@@ -98,13 +143,51 @@ final routerProvider = Provider<GoRouter>((ref) {
             AppRoutes.chats,
             const ChatsScreen(),
             routes: [
-              _modal('new', const NewChatScreen()),
+              GoRoute(
+                path: 'new',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (_, _) => const NewChatScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'group',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) =>
+                        const CreateGroupScreen(type: ChatType.group),
+                  ),
+                  GoRoute(
+                    path: 'channel',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) =>
+                        const CreateGroupScreen(type: ChatType.channel),
+                  ),
+                ],
+              ),
+              _modal('channels', const ExploreChannelsScreen()),
               _modal('archived', const ArchivedChatsScreen()),
               _modal('starred', const StarredMessagesScreen()),
             ],
           ),
-          _tab(AppRoutes.contacts, const ContactsScreen()),
-          _tab(AppRoutes.stories, const StoriesScreen()),
+          _tab(
+            AppRoutes.contacts,
+            const ContactsScreen(),
+            routes: [_modal('add', const AddContactScreen())],
+          ),
+          _tab(
+            AppRoutes.stories,
+            const StoriesScreen(),
+            routes: [
+              _modal('new/text', const StoryComposerScreen()),
+              GoRoute(
+                path: 'new/image',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (_, state) => switch (state.extra) {
+                  final File image => StoryComposerScreen(image: image),
+                  // Sin imagen (p. ej. al restaurar la ruta): historia de texto.
+                  _ => const StoryComposerScreen(),
+                },
+              ),
+            ],
+          ),
           _tab(AppRoutes.activity, const ActivityScreen()),
           _tab(
             AppRoutes.profile,

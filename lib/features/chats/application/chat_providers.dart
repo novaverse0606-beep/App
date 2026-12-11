@@ -4,9 +4,11 @@ import '../../../core/firebase/firebase_providers.dart';
 import '../../auth/application/session.dart';
 import '../../profile/application/profile_providers.dart';
 import '../data/firestore_chat_repository.dart';
+import '../data/firestore_group_repository.dart';
 import '../data/firestore_message_repository.dart';
 import '../domain/chat.dart';
 import '../domain/chat_repository.dart';
+import '../domain/group_repository.dart';
 import '../domain/message.dart';
 import '../domain/message_repository.dart';
 
@@ -179,3 +181,10 @@ final starredIdsProvider = StreamProvider<Set<String>>((ref) {
   final uid = ref.watch(currentUidProvider);
   return ref.watch(messageRepositoryProvider).watchStarredIds(uid);
 });
+
+final groupRepositoryProvider = Provider<GroupRepository>(
+  (ref) => FirestoreGroupRepository(
+    ref.watch(firestoreProvider),
+    ref.watch(mediaRepositoryProvider),
+  ),
+);

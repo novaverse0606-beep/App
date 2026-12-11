@@ -11,7 +11,11 @@ const storage = (uid) => env.authenticatedContext(uid).storage();
 describe('storage', () => {
   before(async () => {
     env = await createEnv();
-    await seed(env, (db) => setDoc(doc(db, 'chats/c1'), { type: 'direct', members: ['ana', 'beto'], admins: [] }));
+    await seed(env, async (db) => {
+      await setDoc(doc(db, 'chats/c1'), { type: 'direct', members: ['ana', 'beto'], admins: [] });
+      await setDoc(doc(db, 'chats/pub'), { type: 'channel', members: ['ana'], admins: ['ana'], isPublic: true });
+      await setDoc(doc(db, 'chats/g1'), { type: 'group', members: ['ana', 'beto'], admins: ['ana'] });
+    });
   });
   after(async () => { await env.cleanup(); });
 
@@ -34,5 +38,22 @@ describe('storage', () => {
   it('avatar solo en la carpeta propia', async () => {
     await assertSucceeds(uploadBytes(ref(storage('ana'), 'users/ana/avatar/p.jpg'), bytes, { contentType: 'image/jpeg' }));
     await assertFails(uploadBytes(ref(storage('ana'), 'users/beto/avatar/p.jpg'), bytes, { contentType: 'image/jpeg' }));
+  });
+
+  it('adjuntos de canal público legibles sin ser miembro', async () => {
+    await assertSucceeds(uploadBytes(ref(storage('ana'), 'chats/pub/images/i.png'), bytes,
+      { contentType: 'image/png', customMetadata: { uploaderUid: 'ana' } }));
+    await assertSucceeds(getBytes(ref(storage('carla'), 'chats/pub/images/i.png')));
+  });
+
+  it('foto de grupo solo por administradores', async () => {
+    await assertSucceeds(uploadBytes(ref(storage('ana'), 'groups/g1/photo/p.jpg'), bytes, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(ref(storage('beto'), 'groups/g1/photo/p.jpg'), bytes, { contentType: 'image/jpeg' }));
+  });
+
+  it('historias en la carpeta propia y solo imágenes', async () => {
+    await assertSucceeds(uploadBytes(ref(storage('ana'), 'stories/ana/s.jpg'), bytes, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(ref(storage('ana'), 'stories/beto/s.jpg'), bytes, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(ref(storage('ana'), 'stories/ana/s.txt'), bytes, { contentType: 'text/plain' }));
   });
 });

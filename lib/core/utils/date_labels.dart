@@ -68,6 +68,15 @@ abstract final class DateLabels {
     return 'últ. vez el ${_two(t.day)}/${_two(t.month)} $at';
   }
 
+  /// Tiempo relativo corto: "ahora", "hace 5 min", "hace 3 h", "ayer".
+  static String ago(DateTime t, DateTime now) {
+    final d = now.difference(t);
+    if (d.inMinutes < 1) return 'ahora';
+    if (d.inHours < 1) return 'hace ${d.inMinutes} min';
+    if (d.inHours < 24) return 'hace ${d.inHours} h';
+    return daysAgo(t, now) == 1 ? 'ayer' : 'hace ${daysAgo(t, now)} días';
+  }
+
   static bool sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 }

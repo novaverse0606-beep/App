@@ -24,6 +24,7 @@ import 'widgets/chat_identity.dart';
 import 'widgets/composer.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/message_menu.dart';
+import 'widgets/system_message_chip.dart';
 import 'widgets/typing_builder.dart';
 import 'widgets/upload_bubble.dart';
 
@@ -65,7 +66,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _markRead() {
     final chat = ref.read(chatProvider(_chatId)).value;
-    if (chat != null && _foreground) {
+    final uid = ref.read(currentUidProvider);
+    if (chat != null && chat.isMember(uid) && _foreground) {
       ref.read(chatControllerProvider(_chatId).notifier).markReadIfNeeded(chat);
     }
   }
@@ -113,7 +115,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       data: (chat) {
         final uid = ref.watch(currentUidProvider);
-        if (chat == null || !chat.members.contains(uid)) {
+        if (chat == null || (!chat.isMember(uid) && !chat.canJoin(uid))) {
           return Scaffold(
             appBar: AppBar(),
             body: const EmptyState(
@@ -134,14 +136,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: _ChatHeader(chat: chat, identity: identity, myUid: uid),
-        actions: [
-          IconButton(
-            tooltip: 'Buscar en el chat',
-            icon: const Icon(Icons.search_rounded),
-            onPressed: () => context.push(AppRoutes.chatSearch(_chatId)),
+        title: Semantics(
+          button: true,
+          label: chat.isDirect ? 'Ver perfil' : 'Ver información',
+          child: InkWell(
+            borderRadius: AppRadius.smAll,
+            onTap: () => context.push(
+              identity.peerUid != null
+                  ? AppRoutes.user(identity.peerUid!)
+                  : AppRoutes.chatInfo(_chatId),
+            ),
+            child: _ChatHeader(chat: chat, identity: identity, myUid: uid),
           ),
-          _MuteMenu(chatId: _chatId, myUid: uid),
+        ),
+        actions: [
+          if (chat.isMember(uid)) ...[
+            IconButton(
+              tooltip: 'Buscar en el chat',
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => context.push(AppRoutes.chatSearch(_chatId)),
+            ),
+            _MuteMenu(chatId: _chatId, myUid: uid),
+          ],
         ],
       ),
       body: Column(
@@ -186,7 +202,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ],
             ),
           ),
-          if (canPost) Composer(chatId: _chatId) else const _ReadOnlyBar(),
+          if (chat.canJoin(uid))
+            _JoinBar(chat: chat, myUid: uid)
+          else if (canPost)
+            Composer(chatId: _chatId)
+          else
+            const _ReadOnlyBar(),
         ],
       ),
     );
@@ -512,6 +533,50 @@ class _PinnedBanner extends ConsumerWidget {
   }
 }
 
+/// Vista previa de un canal público: unirse para recibirlo en la lista.
+class _JoinBar extends ConsumerStatefulWidget {
+  const _JoinBar({required this.chat, required this.myUid});
+
+  final Chat chat;
+  final String myUid;
+
+  @override
+  ConsumerState<_JoinBar> createState() => _JoinBarState();
+}
+
+class _JoinBarState extends ConsumerState<_JoinBar> {
+  bool _joining = false;
+
+  Future<void> _join() async {
+    setState(() => _joining = true);
+    final result = await ref
+        .read(groupRepositoryProvider)
+        .join(widget.myUid, widget.chat);
+    if (!mounted) return;
+    setState(() => _joining = false);
+    switch (result) {
+      case Ok():
+        context.showSnack('Te uniste al canal');
+      case Err(:final failure):
+        context.showFailure(failure);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: AppButton(
+        label: 'Unirse al canal',
+        icon: Icons.add_rounded,
+        isLoading: _joining,
+        onPressed: _join,
+      ),
+    ),
+  );
+}
+
 class _ReadOnlyBar extends StatelessWidget {
   const _ReadOnlyBar();
 
@@ -567,6 +632,7 @@ List<_Item> _buildItems(
     final firstInGroup =
         newDay ||
         older.senderId != m.senderId ||
+        older.type == MessageType.system ||
         at(m).difference(at(older)) > const Duration(minutes: 5);
     items.add(_MessageItem(m, firstInGroup: firstInGroup));
     if (newDay && (older != null || !hasMore)) items.add(_DayItem(at(m)));
@@ -641,6 +707,9 @@ class _MessageList extends ConsumerWidget {
             return switch (items[index]) {
               _DayItem(:final day) => _DayChip(day: day),
               _UploadItem(:final upload) => UploadBubble(upload: upload),
+              _MessageItem(:final message)
+                  when message.type == MessageType.system =>
+                SystemMessageChip(message: message, chat: chat, myUid: myUid),
               _MessageItem(:final message, :final firstInGroup) =>
                 MessageBubble(
                   key: ValueKey(message.id),

@@ -12,6 +12,12 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/chats/$(chatId)).data.members;
     }
     function isChatMember(chatId) { return signedIn() && request.auth.uid in chatMembers(chatId); }
+    // Canal público: sus adjuntos se leen sin ser miembro (vista previa).
+    function canReadChat(chatId) {
+      let chat = firestore.get(/databases/(default)/documents/chats/$(chatId)).data;
+      return signedIn() && (request.auth.uid in chat.members
+        || (chat.type == 'channel' && chat.get('isPublic', false) == true));
+    }
     // El cliente guarda su uid en los metadatos al subir.
     function uploadedByMe() { return request.resource.metadata.uploaderUid == request.auth.uid; }
     function iUploaded() { return resource.metadata.uploaderUid == request.auth.uid; }
@@ -22,19 +28,19 @@ service firebase.storage {
     }
 
     match /chats/{chatId}/images/{file} {
-      allow read: if isChatMember(chatId);
+      allow read: if canReadChat(chatId);
       allow create: if isChatMember(chatId) && uploadedByMe() && isImage() && maxMB(15);
       allow delete: if isChatMember(chatId) && iUploaded();
     }
 
     match /chats/{chatId}/files/{file} {
-      allow read: if isChatMember(chatId);
+      allow read: if canReadChat(chatId);
       allow create: if isChatMember(chatId) && uploadedByMe() && maxMB(50);
       allow delete: if isChatMember(chatId) && iUploaded();
     }
 
     match /chats/{chatId}/voice/{file} {
-      allow read: if isChatMember(chatId);
+      allow read: if canReadChat(chatId);
       allow create: if isChatMember(chatId) && uploadedByMe() && isAudio() && maxMB(10);
       allow delete: if isChatMember(chatId) && iUploaded();
     }

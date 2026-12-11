@@ -18,6 +18,7 @@ class LastMessage {
     required this.type,
     required this.preview,
     this.createdAt,
+    this.system,
   });
 
   final String id;
@@ -25,6 +26,9 @@ class LastMessage {
   final MessageType type;
   final String preview;
   final DateTime? createdAt;
+
+  /// En avisos de sistema, para mostrarlos con los nombres actuales.
+  final SystemEvent? system;
 }
 
 /// Conversación (`chats/{chatId}`): directa, grupo o canal de difusión.
@@ -45,7 +49,12 @@ class Chat {
     this.typing = const {},
     this.unreadCounts = const {},
     this.pinnedMessageIds = const [],
+    this.isPublic = false,
   });
+
+  /// Máximo de miembros de un grupo y de suscriptores de un canal.
+  static const maxGroupMembers = 256;
+  static const maxChannelMembers = 5000;
 
   final String id;
   final ChatType type;
@@ -67,6 +76,9 @@ class Chat {
   final Map<String, int> unreadCounts;
   final List<String> pinnedMessageIds;
 
+  /// Canales públicos: cualquiera puede encontrarlos, leerlos y unirse.
+  final bool isPublic;
+
   bool get isDirect => type == ChatType.direct;
 
   /// En chats directos, el otro participante.
@@ -82,6 +94,15 @@ class Chat {
 
   /// Se pueden editar nombre/foto/miembros.
   bool canManage(String uid) => !isDirect && isAdmin(uid);
+
+  bool isMember(String uid) => members.contains(uid);
+
+  /// Canal público al que [uid] todavía no se unió (vista previa).
+  bool canJoin(String uid) =>
+      type == ChatType.channel && isPublic && !members.contains(uid);
+
+  int get maxMembers =>
+      type == ChatType.channel ? maxChannelMembers : maxGroupMembers;
 
   int unreadFor(String uid) => unreadCounts[uid] ?? 0;
 
