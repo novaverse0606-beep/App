@@ -24,12 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -48,10 +49,16 @@ jobs:
       - name: Compilar APK (emuladores, IP al abrir)
         env:
           ZYNC_EMULATOR_APK: 'true'
-        run: >
-          flutter build apk --release
-          --dart-define=USE_EMULATORS=true
-          --dart-define=ASK_EMULATOR_HOST=true
+        # Reintenta: los repositorios de Maven a veces limitan las descargas (429).
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release \
+              --dart-define=USE_EMULATORS=true \
+              --dart-define=ASK_EMULATOR_HOST=true && exit 0
+            echo "Intento $i fallido; reintentando en $((i * 60)) s"
+            sleep $((i * 60))
+          done
+          exit 1
 
       - name: Nombre del archivo
         run: mv build/app/outputs/flutter-apk/app-release.apk zync-pruebas.apk
