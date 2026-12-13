@@ -4,6 +4,7 @@ class AppConfig {
     required this.useEmulators,
     required this.emulatorHost,
     this.demoProject = false,
+    this.askEmulatorHost = false,
   });
 
   /// Lee la configuración de los `--dart-define` de compilación.
@@ -13,6 +14,7 @@ class AppConfig {
       'EMULATOR_HOST',
       defaultValue: '10.0.2.2',
     ),
+    askEmulatorHost: bool.fromEnvironment('ASK_EMULATOR_HOST'),
   );
 
   /// Conectar a Firebase Emulator Suite en lugar de producción.
@@ -25,9 +27,14 @@ class AppConfig {
   /// push reales ni informes de fallos.
   final bool demoProject;
 
-  AppConfig withDemoProject(bool demo) => AppConfig(
+  /// APK de pruebas: la dirección del PC con los emuladores se pide al
+  /// abrir la app en lugar de fijarla al compilar.
+  final bool askEmulatorHost;
+
+  AppConfig copyWith({bool? demoProject, String? emulatorHost}) => AppConfig(
     useEmulators: useEmulators,
-    emulatorHost: emulatorHost,
-    demoProject: demo,
+    emulatorHost: emulatorHost ?? this.emulatorHost,
+    demoProject: demoProject ?? this.demoProject,
+    askEmulatorHost: askEmulatorHost,
   );
 }

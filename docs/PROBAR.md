@@ -113,9 +113,46 @@ Con limitaciones:
   (por ejemplo «Transcripción de prueba de …»), no con Claude ni Google.
 - **Informes de fallos:** desactivados.
 
+## APK desde GitHub (sin instalar Flutter ni Android Studio)
+
+GitHub compila el APK de pruebas en la nube cada vez que cambia la app. Solo
+necesitas **Node.js 22**, **Java JDK 21** y `firebase-tools` en tu ordenador
+(para los emuladores), y que el teléfono esté **en la misma wifi**.
+
+1. **Descarga el APK:** en github.com/novaverse0606-beep/App → pestaña
+   **Actions** → la ejecución más reciente de «APK de pruebas» con ✓ verde →
+   abajo, en *Artifacts*, **zync-pruebas-apk** (hay que iniciar sesión en
+   GitHub). Descomprime el `.zip`: dentro está `zync-pruebas.apk`.
+2. **Instálalo** en el teléfono (pásalo por cable, correo o Drive). Android
+   pedirá permitir instalar apps de esa fuente.
+3. **Descarga el proyecto** en tu ordenador (sección 2, solo los comandos de
+   `git` y `cd functions && npm install`).
+4. **Arranca los emuladores abiertos a tu wifi** (déjalo abierto):
+```bash
+cd functions && npm run emulators:wifi
+```
+   Si Windows pregunta por el cortafuegos, permite el acceso a **Java** y
+   **Node.js** en redes privadas.
+5. **Datos de prueba** (en otra terminal):
+```bash
+cd functions && npm run seed
+```
+6. **Averigua la IP de tu ordenador:** en Windows, `ipconfig` → «Dirección
+   IPv4» del adaptador wifi (algo como `192.168.1.20`); en Mac, Ajustes →
+   Wi-Fi → Detalles.
+7. **Abre la app** en el teléfono, escribe esa IP y pulsa **Conectar**. Si
+   no encuentra los emuladores te lo dice; la próxima vez recordará la IP.
+
+Este APK solo sirve con los emuladores: no se conecta a ningún proyecto real.
+Los emuladores quedan visibles para los dispositivos de tu red mientras están
+abiertos; ciérralos (Ctrl+C) al terminar.
+
 ## 7. Si algo falla
 
 - *«Firebase no está configurado»*: falta `--dart-define=USE_EMULATORS=true`.
+- *El APK de GitHub no encuentra los emuladores*: usa `npm run emulators:wifi`
+  (no `npm run emulators`), revisa la IP y el cortafuegos, y que el teléfono
+  no esté en la red de invitados ni con datos móviles.
 - *No conecta / se queda cargando*: comprueba que la Terminal 1 sigue abierta
   y muestra `All emulators ready!`.
 - *Error de versión de Dart al hacer `flutter pub get`*: `flutter upgrade`.

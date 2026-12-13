@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/configuration_error_app.dart';
+import 'app/emulator_host_app.dart';
 import 'core/config/app_config.dart';
 import 'core/diagnostics/crash_reporter.dart';
 import 'core/firebase/emulators.dart';
@@ -26,9 +27,13 @@ Future<void> bootstrap() async {
   _registerFontLicense();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+  if (config.useEmulators && config.askEmulatorHost) {
+    config = config.copyWith(emulatorHost: await askForEmulatorHost());
+  }
+
   try {
     final (options, demo) = resolveFirebaseOptions(config);
-    config = config.withDemoProject(demo);
+    config = config.copyWith(demoProject: demo);
     await Firebase.initializeApp(options: options);
     if (config.useEmulators) {
       await connectFirebaseEmulators(config.emulatorHost);

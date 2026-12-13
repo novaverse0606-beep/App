@@ -27,9 +27,17 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // HTTP sin cifrar solo para hablar con los emuladores de Firebase:
+        // en depuración y en el APK de pruebas (ZYNC_EMULATOR_APK=true, ver
+        // .github/workflows/apk.yml). Nunca en la versión normal.
+        manifestPlaceholders["usesCleartextTraffic"] =
+            (System.getenv("ZYNC_EMULATOR_APK") == "true").toString()
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
